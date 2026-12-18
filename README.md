@@ -1,5 +1,7 @@
 # Supply Chain & Inventory Intelligence System
 
+**Author:** Aditya Kumar Sharma · [GitHub](https://github.com/Adityakrsharma7910)
+
 End-to-end supply chain analytics using **Python, SQL, MySQL 8.4, and Power BI** to analyse order-level sales, profitability, and delivery performance alongside a **clearly labelled, reproducible inventory & replenishment simulation**.
 
 > **Important Provenance & Simulation Disclaimer**  
@@ -145,7 +147,8 @@ python src/load_to_mysql.py
 
 ---
 
-## 7. Credits & Licence
+## 7. Author, Credits & Licence
 
+- **Author:** Aditya Kumar Sharma — [https://github.com/Adityakrsharma7910](https://github.com/Adityakrsharma7910)
 - Historical dataset design follows the public **DataCo SMART Supply Chain for Big Data Analysis** dataset (Kaggle / Mendeley Data). Check source licence before sharing any real data files.
 - Never commit `.env`, database credentials, or raw datasets.
