@@ -80,10 +80,17 @@ class TestPBIPAndTMDL(unittest.TestCase):
         rels = (def_dir / "relationships.tmdl").read_text(encoding="utf-8")
         self.assertEqual(rels.count("relationship "), 14)
         self.assertEqual(rels.count("crossFilteringBehavior: oneDirection"), 14)
-        # Ensure zero fact-to-fact joins
-        for m in re.finditer(r"fromColumn:\s*(\w+)\.\w+\s+toColumn:\s*(\w+)\.\w+", rels):
-            self.assertTrue(m.group(1).startswith("Fact"), f"Expected Fact on many-side: {m.group(1)}")
-            self.assertTrue(m.group(2).startswith("Dim"), f"Expected Dim on one-side: {m.group(2)}")
+        # Ensure zero fact-to-fact joins AND every referenced column exists in its .tmdl table
+        table_cols = {}
+        for tmdl_path in tables_dir.glob("*.tmdl"):
+            cols = set(re.findall(r"^\tcolumn\s+'?([^'\r\n]+)'?$", tmdl_path.read_text(encoding="utf-8"), re.M))
+            table_cols[tmdl_path.stem] = {c.strip() for c in cols}
+        for m in re.finditer(r"fromColumn:\s*(\w+)\.(\w+)\s+toColumn:\s*(\w+)\.(\w+)", rels):
+            ft, fc, tt, tc = m.groups()
+            self.assertTrue(ft.startswith("Fact"), f"Expected Fact on many-side: {ft}")
+            self.assertTrue(tt.startswith("Dim"), f"Expected Dim on one-side: {tt}")
+            self.assertIn(fc, table_cols[ft], f"Missing {ft}.{fc} in TMDL")
+            self.assertIn(tc, table_cols[tt], f"Missing {tt}.{tc} in TMDL")
 
         measures_tmdl = (def_dir / "tables" / "_Measures.tmdl").read_text(encoding="utf-8")
         self.assertIn("displayFolder: 01 Sales & Profitability", measures_tmdl)
@@ -171,7 +178,7 @@ class TestPowerBIVerificationKit(unittest.TestCase):
             self.assertEqual(status_map["Late Delivery Rate"], "FAIL")
             self.assertEqual(status_map["Total Profit"], "MISSING")
             self.assertEqual(status_map["Cancellation Rate"], "INVALID")
-            self.assertEqual(status_map["Unexpected Measure"], "EXTRA")
+            self.assertEqual(status_map["Unexpected Measure"], "UNEXPECTED")
 
     def test_compare_powerbi_results_rejects_duplicates_and_exits_nonzero(self):
         import subprocess
@@ -191,8 +198,9 @@ class TestPowerBIVerificationKit(unittest.TestCase):
                 ]
             ).to_csv(act_csv, index=False)
 
-            with self.assertRaises(ValueError):
-                compare_kpis(exp_csv, act_csv)
+            res, passed = compare_kpis(exp_csv, act_csv)
+            self.assertFalse(passed)
+            self.assertEqual(res.iloc[0]["status"], "DUPLICATE")
 
             proc = subprocess.run(
                 [
