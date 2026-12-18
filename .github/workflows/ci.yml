@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pipeline-and-unit-tests:
+    name: Pipeline & Unit Tests (Python 3.11)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install core dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run end-to-end pipeline (demo mode)
+        run: python src/run_pipeline.py
+
+      - name: Run automated unit tests
+        run: python -m unittest discover -s tests -v
+
+  mysql-integration:
+    name: MySQL 8.4 Integration & SQL Suite
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: supply_chain_intelligence
+          MYSQL_USER: supply_chain_user
+          MYSQL_PASSWORD: ci_test_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u supply_chain_user -pci_test_password --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      MYSQL_HOST: 127.0.0.1
+      MYSQL_PORT: "3306"
+      MYSQL_USER: supply_chain_user
+      MYSQL_PASSWORD: ci_test_password
+      MYSQL_DATABASE: supply_chain_intelligence
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install core + MySQL dependencies
+        run: pip install -r requirements.txt -r requirements-mysql.txt
+
+      - name: Run Python pipeline (generates demo CSVs & simulated tables)
+        run: python src/run_pipeline.py
+
+      - name: Ensure mysql client is available
+        run: |
+          if ! command -v mysql >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y mysql-client
+          fi
+
+      - name: Apply MySQL schema (sql/01_schema.sql)
+        run: |
+          mysql -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < sql/01_schema.sql
+
+      - name: Run MySQL 8.4 integration & idempotency tests
+        run: python -m unittest tests/test_mysql_integration.py -v
+
+      - name: Execute SQL DQ & analysis scripts (02–06)
+        run: |
+          for f in sql/02_data_quality.sql sql/03_sales_analysis.sql sql/04_delivery_analysis.sql sql/05_inventory_analysis.sql sql/06_supplier_analysis.sql; do
+            echo "=== Running $f ==="
+            mysql -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < "$f" > /dev/null
+          done
