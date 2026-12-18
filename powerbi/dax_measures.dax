@@ -1,45 +1,60 @@
 // =============================================================================
 // DAX Measure Library — Supply Chain & Inventory Intelligence System
-// IMPORTANT:
-//   - Keep observed/demo historical measures and SIMULATED DEMO DATA measures
-//     in separate display folders so stakeholders never mix the two streams.
-//   - Delivery KPIs EXCLUDE 'Shipping canceled' orders from Delivered Orders!
+//
+// Audit Notes:
+//   - Observed/Demo order measures live in folders 01 & 02.
+//   - SIMULATED DEMO DATA measures live in folders 03 & 04, prefixed "[SIM]".
+//   - Delivery KPIs EXCLUDE 'Shipping canceled' orders from Delivered Orders.
+//   - Inventory snapshot measures read ONLY FactInventoryLatestSnapshot
+//     (never summing closing_stock across historical dates).
+//   - All ratios use safe DIVIDE(..., ..., 0 / BLANK()).
 // =============================================================================
 
 // -----------------------------------------------------------------------------
-// Display Folder: 01 Sales & Profitability (Observed / Demo Historical Data)
+// Display Folder: 01 Sales & Profitability (FactOrderItems — Order-Item Grain)
 // -----------------------------------------------------------------------------
 
+// Format: "$#,0.00"
 Total Revenue =
 SUM(FactOrderItems[sales])
 
+// Format: "$#,0.00"
 Total Net Sales =
 SUM(FactOrderItems[order_item_total])
 
+// Format: "$#,0.00"
 Total Profit =
 SUM(FactOrderItems[profit])
 
+// Format: "$#,0.00"
 Total Discount Amount =
 SUM(FactOrderItems[order_item_discount])
 
+// Format: "#,0"
 Total Units Ordered =
 SUM(FactOrderItems[order_item_quantity])
 
+// Format: "#,0"
 Distinct Orders =
 DISTINCTCOUNT(FactOrderItems[order_id])
 
+// Format: "#,0"
 Order Item Count =
 DISTINCTCOUNT(FactOrderItems[order_item_id])
 
+// Format: "0.00"
 Avg Items Per Order =
 DIVIDE([Order Item Count], [Distinct Orders], 0)
 
+// Format: "$#,0.00"
 Avg Order Value =
 DIVIDE([Total Revenue], [Distinct Orders], 0)
 
+// Format: "0.00%"
 Profit Margin =
 DIVIDE([Total Profit], [Total Revenue], 0)
 
+// Format: "0.00%"
 MoM Revenue =
 VAR PrevMonth =
     CALCULATE(
@@ -50,72 +65,85 @@ RETURN
     DIVIDE([Total Revenue] - PrevMonth, PrevMonth, BLANK())
 
 // -----------------------------------------------------------------------------
-// Display Folder: 02 Delivery Performance (Order Grain: FactDelivery)
+// Display Folder: 02 Delivery Performance (FactDelivery — Order Grain)
 // Definitions:
 //   Delivered Orders        = Late delivery + Advance shipping + Shipping on time
 //   Cancelled Orders        = Shipping canceled (excluded from Delivered!)
 //   Late Delivery Rate      = Late Orders / Delivered Orders
-//   Cancellation Rate       = Cancelled Orders / Total Orders
-//   On-Time / Advance Share = (On-Time + Advance) / Delivered Orders
+//   Cancellation Rate       = Cancelled Orders / Total Orders (Delivery)
+//   On-Time / Advance Share = (On-Time Orders + Advance Orders) / Delivered Orders
 // -----------------------------------------------------------------------------
 
+// Format: "#,0"
 Total Orders (Delivery) =
 DISTINCTCOUNT(FactDelivery[order_id])
 
+// Format: "#,0"
 Delivered Orders =
 CALCULATE(
     DISTINCTCOUNT(FactDelivery[order_id]),
     FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
 )
 
+// Format: "#,0"
 Cancelled Orders =
 CALCULATE(
     DISTINCTCOUNT(FactDelivery[order_id]),
     FactDelivery[delivery_status] = "Shipping canceled"
 )
 
+// Format: "#,0"
 Late Orders =
 CALCULATE(
     DISTINCTCOUNT(FactDelivery[order_id]),
     FactDelivery[delivery_status] = "Late delivery"
 )
 
+// Format: "#,0"
 On-Time Orders =
 CALCULATE(
     DISTINCTCOUNT(FactDelivery[order_id]),
     FactDelivery[delivery_status] = "Shipping on time"
 )
 
+// Format: "#,0"
 Advance Orders =
 CALCULATE(
     DISTINCTCOUNT(FactDelivery[order_id]),
     FactDelivery[delivery_status] = "Advance shipping"
 )
 
+// Format: "#,0"
 On-Time or Advance Orders =
 [On-Time Orders] + [Advance Orders]
 
+// Format: "0.00%"
 Late Delivery Rate =
 DIVIDE([Late Orders], [Delivered Orders], 0)
 
+// Format: "0.00%"
 Cancellation Rate =
 DIVIDE([Cancelled Orders], [Total Orders (Delivery)], 0)
 
+// Format: "0.00%"
 On-Time or Advance Share =
 DIVIDE([On-Time Orders] + [Advance Orders], [Delivered Orders], 0)
 
+// Format: "0.00"
 Avg Actual Shipping Days (Delivered) =
 CALCULATE(
     AVERAGE(FactDelivery[days_for_shipping_real]),
     FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
 )
 
+// Format: "0.00"
 Avg Scheduled Shipping Days (Delivered) =
 CALCULATE(
     AVERAGE(FactDelivery[days_for_shipment_scheduled]),
     FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
 )
 
+// Format: "0.00"
 Avg Shipping Delay Days (Delivered) =
 CALCULATE(
     AVERAGE(FactDelivery[shipping_delay_days]),
@@ -123,14 +151,15 @@ CALCULATE(
 )
 
 // -----------------------------------------------------------------------------
-// Display Folder: 03 SIMULATED Inventory (SIMULATED DEMO DATA ONLY)
+// Display Folder: 03 [SIM] Inventory (SIMULATED DEMO DATA — Latest Snapshot)
 // FactInventoryLatestSnapshot has strictly ONE row per (product_id, warehouse_id)
-// NEVER sum closing_stock across historical dates!
 // -----------------------------------------------------------------------------
 
+// Format: "#,0"
 [SIM] Available Stock =
 SUM(FactInventoryLatestSnapshot[closing_stock])
 
+// Format: "$#,0.00"
 [SIM] Inventory Value (Assumed Cost) =
 SUMX(
     FactInventoryLatestSnapshot,
@@ -138,12 +167,14 @@ SUMX(
         * FactInventoryLatestSnapshot[unit_cost_assumption]
 )
 
+// Format: "#,0"
 [SIM] Product-Warehouse Pairs Below ROP =
 CALCULATE(
     COUNTROWS(FactInventoryLatestSnapshot),
     FactInventoryLatestSnapshot[closing_stock] <= FactInventoryLatestSnapshot[reorder_point]
 )
 
+// Format: "#,0"
 [SIM] Distinct Products Below ROP =
 CALCULATE(
     DISTINCTCOUNT(FactInventoryLatestSnapshot[product_id]),
@@ -153,57 +184,60 @@ CALCULATE(
     )
 )
 
+// Format: "#,0"
 [SIM] Critical or Stockout Pairs =
 CALCULATE(
     COUNTROWS(FactInventoryLatestSnapshot),
     FactInventoryLatestSnapshot[stock_status] IN { "Critical", "Stockout" }
 )
 
+// Format: "#,0"
 [SIM] Excess Stock Pairs =
 CALCULATE(
     COUNTROWS(FactInventoryLatestSnapshot),
     FactInventoryLatestSnapshot[stock_status] = "Excess"
 )
 
+// Format: "0.00"
 [SIM] Avg Days of Cover =
-VAR AvgAdd = AVERAGE(FactInventoryLatestSnapshot[avg_daily_demand])
-RETURN
-    IF(
-        AvgAdd > 0,
-        AVERAGEX(
-            FactInventoryLatestSnapshot,
-            DIVIDE(
-                FactInventoryLatestSnapshot[closing_stock],
-                FactInventoryLatestSnapshot[avg_daily_demand],
-                BLANK()
-            )
-        ),
+AVERAGEX(
+    FactInventoryLatestSnapshot,
+    DIVIDE(
+        FactInventoryLatestSnapshot[closing_stock],
+        FactInventoryLatestSnapshot[avg_daily_demand],
         BLANK()
     )
+)
 
 // Time-series simulated measures (safe on FactInventoryDaily)
+// Format: "#,0"
 [SIM] Stockout Events =
 SUM(FactInventoryDaily[stockout_flag])
 
+// Format: "#,0"
 [SIM] Unfulfilled Demand Units =
 SUM(FactInventoryDaily[unfulfilled_demand])
 
 // -----------------------------------------------------------------------------
-// Display Folder: 04 SIMULATED Supplier & Procurement (SIMULATED DEMO DATA ONLY)
+// Display Folder: 04 [SIM] Supplier & Procurement (SIMULATED DEMO DATA)
 // -----------------------------------------------------------------------------
 
+// Format: "#,0"
 [SIM] Synthetic Suppliers =
 DISTINCTCOUNT(DimSupplier[supplier_id])
 
+// Format: "#,0"
 [SIM] Total POs =
 DISTINCTCOUNT(FactPurchaseOrders[po_id])
 
+// Format: "#,0"
 [SIM] Received POs =
 CALCULATE(
     DISTINCTCOUNT(FactPurchaseOrders[po_id]),
     FactPurchaseOrders[status] = "Received"
 )
 
+// Format: "#,0"
 [SIM] Late Received POs =
 CALCULATE(
     DISTINCTCOUNT(FactPurchaseOrders[po_id]),
@@ -211,23 +245,33 @@ CALCULATE(
     FactPurchaseOrders[is_late_receipt] = 1
 )
 
+// Format: "#,0"
 [SIM] On-Time Received POs =
-[SIM] Received POs - [SIM] Late Received POs
+CALCULATE(
+    DISTINCTCOUNT(FactPurchaseOrders[po_id]),
+    FactPurchaseOrders[status] = "Received",
+    FactPurchaseOrders[is_late_receipt] = 0
+)
 
+// Format: "0.00%"
 [SIM] Late Receipt Rate =
 DIVIDE([SIM] Late Received POs, [SIM] Received POs, 0)
 
+// Format: "0.00%"
 [SIM] Supplier On-Time Rate =
 DIVIDE([SIM] On-Time Received POs, [SIM] Received POs, 0)
 
+// Format: "0.00"
 [SIM] Avg Assumed Lead Time =
 AVERAGE(DimSupplier[assumed_lead_time_days])
 
+// Format: "0.00"
 [SIM] Avg PO Receipt Delay =
 CALCULATE(
     AVERAGE(FactPurchaseOrders[receipt_delay_days]),
     FactPurchaseOrders[status] = "Received"
 )
 
+// Format: "$#,0.00"
 [SIM] Total PO Value (Assumed Cost) =
 SUM(FactPurchaseOrders[purchase_value_assumed])
