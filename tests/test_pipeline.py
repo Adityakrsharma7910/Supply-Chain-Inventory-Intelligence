@@ -294,6 +294,10 @@ class TestMySQLLoaderSafety(unittest.TestCase):
         ):
             self.assertIn(token, dq_sql)
 
+        nb03 = (PROJECT_ROOT / "notebooks" / "03_sales_delivery_eda.ipynb").read_text(encoding="utf-8")
+        self.assertIn("delivered_orders", nb03)
+        self.assertNotIn("d['late_orders'] / d['total_orders']", nb03)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

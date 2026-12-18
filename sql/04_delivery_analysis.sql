@@ -87,10 +87,24 @@ ORDER BY late_delivery_pct DESC;
 SELECT
     DATE_FORMAT(order_date, '%Y-%m') AS order_month,
     COUNT(DISTINCT order_id) AS total_orders,
-    SUM(is_delivered)        AS delivered_orders,
-    SUM(is_canceled)         AS canceled_orders,
-    ROUND(100.0 * SUM(is_late) / NULLIF(SUM(is_delivered), 0), 2) AS late_delivery_pct,
-    ROUND(100.0 * SUM(is_canceled) / NULLIF(COUNT(DISTINCT order_id), 0), 2) AS cancellation_rate_pct,
+    COUNT(DISTINCT CASE WHEN is_delivered = 1 THEN order_id END) AS delivered_orders,
+    COUNT(DISTINCT CASE WHEN is_canceled = 1 THEN order_id END)  AS canceled_orders,
+    COUNT(DISTINCT CASE WHEN is_late = 1 THEN order_id END)      AS late_orders,
+    ROUND(
+        100.0 * COUNT(DISTINCT CASE WHEN is_late = 1 THEN order_id END)
+        / NULLIF(COUNT(DISTINCT CASE WHEN is_delivered = 1 THEN order_id END), 0),
+        2
+    ) AS late_delivery_pct,
+    ROUND(
+        100.0 * COUNT(DISTINCT CASE WHEN is_on_time_or_advance = 1 THEN order_id END)
+        / NULLIF(COUNT(DISTINCT CASE WHEN is_delivered = 1 THEN order_id END), 0),
+        2
+    ) AS on_time_or_advance_pct,
+    ROUND(
+        100.0 * COUNT(DISTINCT CASE WHEN is_canceled = 1 THEN order_id END)
+        / NULLIF(COUNT(DISTINCT order_id), 0),
+        2
+    ) AS cancellation_rate_pct,
     ROUND(AVG(CASE WHEN is_delivered = 1 THEN shipping_delay_days END), 2) AS avg_delay_days
 FROM fact_delivery
 GROUP BY DATE_FORMAT(order_date, '%Y-%m')
