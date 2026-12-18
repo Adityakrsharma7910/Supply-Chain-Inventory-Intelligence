@@ -163,6 +163,21 @@ class TestComparePowerBIResults(unittest.TestCase):
             )
             self.assertNotEqual(proc.returncode, 0)
 
+    def test_invalid_tolerance_raises_and_exits_nonzero(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            exp = _write_csv(tmp / "expected.csv", [{"measure": "Total Revenue", "filter_context": "Overall", "expected_value": 100.0}])
+            act = _write_csv(tmp / "actual.csv", [{"measure": "Total Revenue", "filter_context": "Overall", "actual_value": 100.0}])
+            for bad_tol in (-0.01, float("nan"), float("inf")):
+                with self.assertRaises(ValueError):
+                    compare_kpis(exp, act, tolerance=bad_tol)
+            proc = subprocess.run(
+                [sys.executable, str(PROJECT_ROOT / "src" / "compare_powerbi_results.py"), "--expected", str(exp), "--actual", str(act), "--tolerance", "-1"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

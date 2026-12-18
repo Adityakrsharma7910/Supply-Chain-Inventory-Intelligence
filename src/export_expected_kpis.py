@@ -45,6 +45,8 @@ def _require_file(path: Path) -> None:
 
 
 def _require_columns(df: pd.DataFrame, table_name: str, required: Sequence[str]) -> None:
+    if df.empty:
+        raise ValueError(f"{table_name} is empty (zero data rows).")
     missing = [c for c in required if c not in df.columns]
     if missing:
         raise ValueError(f"{table_name} is missing required column(s): {missing}")

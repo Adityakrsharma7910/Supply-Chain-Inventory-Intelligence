@@ -145,6 +145,77 @@ class TestPowerBIVerificationKit(unittest.TestCase):
         self.assertEqual(exp_pairs - dax_pairs, set(), "Rows missing from validate_dax.dax")
         self.assertEqual(dax_pairs - exp_pairs, set(), "Extra rows in validate_dax.dax")
 
+    def test_export_expected_kpis_dynamic_breakdowns_and_missing_data(self):
+        from src.export_expected_kpis import compute_expected_kpis
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            # Missing files must fail cleanly
+            with self.assertRaises(FileNotFoundError):
+                compute_expected_kpis(tmp)
+
+            # Build minimal synthetic CSVs with arbitrary custom region/category/mode/month names
+            pd.DataFrame(
+                [
+                    {"order_item_id": 1, "order_id": 10, "product_id": 100, "order_date_only": "2026-01-15", "order_region": "Nordics", "sales": 200.0, "profit": 50.0, "order_item_discount": 0.0},
+                    {"order_item_id": 2, "order_id": 11, "product_id": 101, "order_date_only": "2026-02-10", "order_region": "Baltics", "sales": 100.0, "profit": 10.0, "order_item_discount": 5.0},
+                ]
+            ).to_csv(tmp / "fact_order_items.csv", index=False)
+            pd.DataFrame(
+                [
+                    {"order_id": 10, "order_date": "2026-01-15", "order_region": "Nordics", "shipping_mode": "Drone", "is_delivered": 1, "is_canceled": 0, "is_late": 1, "is_on_time_or_advance": 0},
+                    {"order_id": 11, "order_date": "2026-02-10", "order_region": "Baltics", "shipping_mode": "Rail", "is_delivered": 1, "is_canceled": 0, "is_late": 0, "is_on_time_or_advance": 1},
+                ]
+            ).to_csv(tmp / "fact_delivery.csv", index=False)
+            pd.DataFrame(
+                [
+                    {"product_id": 100, "category_name": "Alpha"},
+                    {"product_id": 101, "category_name": "Omega"},
+                ]
+            ).to_csv(tmp / "dim_product.csv", index=False)
+            pd.DataFrame(
+                [
+                    {"date": "2026-01-15", "year_month": "2026-01"},
+                    {"date": "2026-02-10", "year_month": "2026-02"},
+                ]
+            ).to_csv(tmp / "dim_date.csv", index=False)
+            pd.DataFrame(
+                [
+                    {"date": "2026-02-10", "product_id": 100, "warehouse_id": "WH-1", "closing_stock": 5, "reorder_point": 8, "unit_cost_assumption": 20.0},
+                ]
+            ).to_csv(tmp / "sim_inventory_latest_snapshot.csv", index=False)
+            pd.DataFrame(
+                [
+                    {"po_id": "PO-1", "supplier_id": "SUP-X", "status": "Received", "is_late_receipt": 0, "purchase_value_assumed": 100.0},
+                ]
+            ).to_csv(tmp / "sim_purchase_orders.csv", index=False)
+            pd.DataFrame(
+                [
+                    {"supplier_id": "SUP-X", "assumed_lead_time_days": 4},
+                ]
+            ).to_csv(tmp / "sim_suppliers.csv", index=False)
+
+            df_out, dax_out = compute_expected_kpis(tmp)
+            ctxs = set(df_out["filter_context"])
+            for expected_ctx in (
+                "order_region=Nordics",
+                "order_region=Baltics",
+                "category_name=Alpha",
+                "category_name=Omega",
+                "shipping_mode=Drone",
+                "shipping_mode=Rail",
+                "year_month=2026-01",
+                "year_month=2026-02",
+                "supplier_id=SUP-X",
+            ):
+                self.assertIn(expected_ctx, ctxs)
+                self.assertIn(expected_ctx, dax_out)
+
+            # Empty CSV must fail cleanly with ValueError
+            pd.DataFrame(columns=["supplier_id", "assumed_lead_time_days"]).to_csv(tmp / "sim_suppliers.csv", index=False)
+            with self.assertRaises(ValueError):
+                compute_expected_kpis(tmp)
+
     def test_compare_powerbi_results_pass_fail_missing_and_brackets(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)

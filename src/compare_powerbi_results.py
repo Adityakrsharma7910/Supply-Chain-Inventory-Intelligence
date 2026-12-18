@@ -57,6 +57,10 @@ def compare_kpis(
     actual_path: Path = DEFAULT_ACTUAL,
     tolerance: float = 0.01,
 ) -> Tuple[pd.DataFrame, bool]:
+    if tolerance is None or not np.isfinite(float(tolerance)) or float(tolerance) < 0:
+        raise ValueError(f"Invalid tolerance value: {tolerance!r}. Must be a finite number >= 0.")
+    tolerance = float(tolerance)
+
     exp_df = _read_non_empty_csv(expected_path, "Expected")
     act_df = _read_non_empty_csv(actual_path, "Actual")
 
