@@ -1,0 +1,53 @@
+measure,filter_context,expected_value
+Total Revenue,Overall,1118828.33
+Total Profit,Overall,169012.45
+Profit Margin,Overall,0.151062
+Distinct Orders,Overall,2400.0
+Total Discount Amount,Overall,116569.83
+Total Orders (Delivery),Overall,2400.0
+Delivered Orders,Overall,2343.0
+Cancelled Orders,Overall,57.0
+Late Orders,Overall,1289.0
+On-Time or Advance Orders,Overall,1054.0
+Late Delivery Rate,Overall,0.550149
+Cancellation Rate,Overall,0.02375
+On-Time or Advance Share,Overall,0.449851
+[SIM] Available Stock,Overall,368.0
+[SIM] Inventory Value (Assumed Cost),Overall,28728.55
+[SIM] Product-Warehouse Pairs Below ROP,Overall,30.0
+[SIM] Distinct Products Below ROP,Overall,18.0
+[SIM] Total POs,Overall,770.0
+[SIM] Received POs,Overall,737.0
+[SIM] Late Receipt Rate,Overall,0.27137
+[SIM] Supplier On-Time Rate,Overall,0.72863
+[SIM] Avg Assumed Lead Time,Overall,8.0
+[SIM] Total PO Value (Assumed Cost),Overall,201029.54
+Total Revenue,order_region=West of USA,208490.73
+Total Profit,order_region=West of USA,33023.91
+Late Delivery Rate,order_region=West of USA,0.497608
+Total Revenue,order_region=Central America,162623.49
+Total Profit,order_region=Central America,23449.8
+Late Delivery Rate,order_region=Central America,0.603175
+Total Revenue,order_region=Southeast Asia,123250.95
+Total Profit,order_region=Southeast Asia,17346.86
+Late Delivery Rate,order_region=Southeast Asia,0.603113
+Total Revenue,category_name=Camping & Hiking,261675.79
+Profit Margin,category_name=Camping & Hiking,0.152333
+Total Revenue,category_name=Cleats,207000.13
+Profit Margin,category_name=Cleats,0.155175
+Total Revenue,category_name=Fishing,194740.34
+Profit Margin,category_name=Fishing,0.146585
+Late Delivery Rate,shipping_mode=First Class,0.895
+Cancellation Rate,shipping_mode=First Class,0.029126
+Late Delivery Rate,shipping_mode=Second Class,0.722672
+Cancellation Rate,shipping_mode=Second Class,0.021782
+Late Delivery Rate,shipping_mode=Same Day,0.396552
+Cancellation Rate,shipping_mode=Same Day,0.016949
+Late Delivery Rate,shipping_mode=Standard Class,0.396099
+Cancellation Rate,shipping_mode=Standard Class,0.023443
+Total Revenue,year_month=2024-12,61019.17
+Late Delivery Rate,year_month=2024-12,0.449612
+Total Revenue,year_month=2025-11,58215.74
+Late Delivery Rate,year_month=2025-11,0.567568
+Total Revenue,year_month=2025-12,56240.3
+Late Delivery Rate,year_month=2025-12,0.480315

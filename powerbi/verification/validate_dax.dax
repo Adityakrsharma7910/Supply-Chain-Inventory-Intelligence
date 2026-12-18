@@ -1,0 +1,85 @@
+// =============================================================================
+// validate_dax.dax — Power BI DAX Query View / DAX Studio Validation Query
+//
+// How to run:
+//   1. Open powerbi/Supply_Chain_Dashboard.pbip in Power BI Desktop & Refresh.
+//   2. Go to DAX query view (or connect DAX Studio).
+//   3. Paste and run this query.
+//   4. Export the result as: powerbi/verification/actual_kpis.csv
+//      (columns: measure, filter_context, actual_value)
+//   5. Run: python src/compare_powerbi_results.py
+//
+// NOTE: Ratio measures return raw decimals (0.0–1.0) matching expected_kpis.csv.
+// =============================================================================
+
+EVALUATE
+VAR AllRows =
+    UNION(
+        // --- 1. Overall Sales & Profitability ---
+        ROW("measure", "Total Revenue", "filter_context", "Overall", "actual_value", [Total Revenue]),
+        ROW("measure", "Total Profit", "filter_context", "Overall", "actual_value", [Total Profit]),
+        ROW("measure", "Profit Margin", "filter_context", "Overall", "actual_value", [Profit Margin]),
+        ROW("measure", "Distinct Orders", "filter_context", "Overall", "actual_value", [Distinct Orders]),
+        ROW("measure", "Total Discount Amount", "filter_context", "Overall", "actual_value", [Total Discount Amount]),
+
+        // --- 2. Overall Delivery KPIs (cancelled excluded from delivered!) ---
+        ROW("measure", "Total Orders (Delivery)", "filter_context", "Overall", "actual_value", [Total Orders (Delivery)]),
+        ROW("measure", "Delivered Orders", "filter_context", "Overall", "actual_value", [Delivered Orders]),
+        ROW("measure", "Cancelled Orders", "filter_context", "Overall", "actual_value", [Cancelled Orders]),
+        ROW("measure", "Late Orders", "filter_context", "Overall", "actual_value", [Late Orders]),
+        ROW("measure", "On-Time or Advance Orders", "filter_context", "Overall", "actual_value", [On-Time or Advance Orders]),
+        ROW("measure", "Late Delivery Rate", "filter_context", "Overall", "actual_value", [Late Delivery Rate]),
+        ROW("measure", "Cancellation Rate", "filter_context", "Overall", "actual_value", [Cancellation Rate]),
+        ROW("measure", "On-Time or Advance Share", "filter_context", "Overall", "actual_value", [On-Time or Advance Share]),
+
+        // --- 3. Overall [SIM] Inventory (Latest Snapshot) & Suppliers ---
+        ROW("measure", "[SIM] Available Stock", "filter_context", "Overall", "actual_value", [SIM] Available Stock),
+        ROW("measure", "[SIM] Inventory Value (Assumed Cost)", "filter_context", "Overall", "actual_value", [SIM] Inventory Value (Assumed Cost)),
+        ROW("measure", "[SIM] Product-Warehouse Pairs Below ROP", "filter_context", "Overall", "actual_value", [SIM] Product-Warehouse Pairs Below ROP),
+        ROW("measure", "[SIM] Distinct Products Below ROP", "filter_context", "Overall", "actual_value", [SIM] Distinct Products Below ROP),
+        ROW("measure", "[SIM] Total POs", "filter_context", "Overall", "actual_value", [SIM] Total POs),
+        ROW("measure", "[SIM] Received POs", "filter_context", "Overall", "actual_value", [SIM] Received POs),
+        ROW("measure", "[SIM] Late Receipt Rate", "filter_context", "Overall", "actual_value", [SIM] Late Receipt Rate),
+        ROW("measure", "[SIM] Supplier On-Time Rate", "filter_context", "Overall", "actual_value", [SIM] Supplier On-Time Rate),
+        ROW("measure", "[SIM] Avg Assumed Lead Time", "filter_context", "Overall", "actual_value", [SIM] Avg Assumed Lead Time),
+        ROW("measure", "[SIM] Total PO Value (Assumed Cost)", "filter_context", "Overall", "actual_value", [SIM] Total PO Value (Assumed Cost)),
+
+        // --- 4. By Region ---
+        ROW("measure", "Total Revenue", "filter_context", "order_region=West of USA", "actual_value", CALCULATE([Total Revenue], FactOrderItems[order_region] = "West of USA")),
+        ROW("measure", "Total Profit", "filter_context", "order_region=West of USA", "actual_value", CALCULATE([Total Profit], FactOrderItems[order_region] = "West of USA")),
+        ROW("measure", "Late Delivery Rate", "filter_context", "order_region=West of USA", "actual_value", CALCULATE([Late Delivery Rate], FactDelivery[order_region] = "West of USA")),
+        ROW("measure", "Total Revenue", "filter_context", "order_region=Central America", "actual_value", CALCULATE([Total Revenue], FactOrderItems[order_region] = "Central America")),
+        ROW("measure", "Total Profit", "filter_context", "order_region=Central America", "actual_value", CALCULATE([Total Profit], FactOrderItems[order_region] = "Central America")),
+        ROW("measure", "Late Delivery Rate", "filter_context", "order_region=Central America", "actual_value", CALCULATE([Late Delivery Rate], FactDelivery[order_region] = "Central America")),
+        ROW("measure", "Total Revenue", "filter_context", "order_region=Southeast Asia", "actual_value", CALCULATE([Total Revenue], FactOrderItems[order_region] = "Southeast Asia")),
+        ROW("measure", "Total Profit", "filter_context", "order_region=Southeast Asia", "actual_value", CALCULATE([Total Profit], FactOrderItems[order_region] = "Southeast Asia")),
+        ROW("measure", "Late Delivery Rate", "filter_context", "order_region=Southeast Asia", "actual_value", CALCULATE([Late Delivery Rate], FactDelivery[order_region] = "Southeast Asia")),
+
+        // --- 5. By Category ---
+        ROW("measure", "Total Revenue", "filter_context", "category_name=Camping & Hiking", "actual_value", CALCULATE([Total Revenue], DimProduct[category_name] = "Camping & Hiking")),
+        ROW("measure", "Profit Margin", "filter_context", "category_name=Camping & Hiking", "actual_value", CALCULATE([Profit Margin], DimProduct[category_name] = "Camping & Hiking")),
+        ROW("measure", "Total Revenue", "filter_context", "category_name=Cleats", "actual_value", CALCULATE([Total Revenue], DimProduct[category_name] = "Cleats")),
+        ROW("measure", "Profit Margin", "filter_context", "category_name=Cleats", "actual_value", CALCULATE([Profit Margin], DimProduct[category_name] = "Cleats")),
+        ROW("measure", "Total Revenue", "filter_context", "category_name=Fishing", "actual_value", CALCULATE([Total Revenue], DimProduct[category_name] = "Fishing")),
+        ROW("measure", "Profit Margin", "filter_context", "category_name=Fishing", "actual_value", CALCULATE([Profit Margin], DimProduct[category_name] = "Fishing")),
+
+        // --- 6. By Shipping Mode ---
+        ROW("measure", "Late Delivery Rate", "filter_context", "shipping_mode=First Class", "actual_value", CALCULATE([Late Delivery Rate], FactDelivery[shipping_mode] = "First Class")),
+        ROW("measure", "Cancellation Rate", "filter_context", "shipping_mode=First Class", "actual_value", CALCULATE([Cancellation Rate], FactDelivery[shipping_mode] = "First Class")),
+        ROW("measure", "Late Delivery Rate", "filter_context", "shipping_mode=Second Class", "actual_value", CALCULATE([Late Delivery Rate], FactDelivery[shipping_mode] = "Second Class")),
+        ROW("measure", "Cancellation Rate", "filter_context", "shipping_mode=Second Class", "actual_value", CALCULATE([Cancellation Rate], FactDelivery[shipping_mode] = "Second Class")),
+        ROW("measure", "Late Delivery Rate", "filter_context", "shipping_mode=Same Day", "actual_value", CALCULATE([Late Delivery Rate], FactDelivery[shipping_mode] = "Same Day")),
+        ROW("measure", "Cancellation Rate", "filter_context", "shipping_mode=Same Day", "actual_value", CALCULATE([Cancellation Rate], FactDelivery[shipping_mode] = "Same Day")),
+        ROW("measure", "Late Delivery Rate", "filter_context", "shipping_mode=Standard Class", "actual_value", CALCULATE([Late Delivery Rate], FactDelivery[shipping_mode] = "Standard Class")),
+        ROW("measure", "Cancellation Rate", "filter_context", "shipping_mode=Standard Class", "actual_value", CALCULATE([Cancellation Rate], FactDelivery[shipping_mode] = "Standard Class")),
+
+        // --- 7. By Month ---
+        ROW("measure", "Total Revenue", "filter_context", "year_month=2024-12", "actual_value", CALCULATE([Total Revenue], DimDate[year_month] = "2024-12")),
+        ROW("measure", "Late Delivery Rate", "filter_context", "year_month=2024-12", "actual_value", CALCULATE([Late Delivery Rate], DimDate[year_month] = "2024-12")),
+        ROW("measure", "Total Revenue", "filter_context", "year_month=2025-11", "actual_value", CALCULATE([Total Revenue], DimDate[year_month] = "2025-11")),
+        ROW("measure", "Late Delivery Rate", "filter_context", "year_month=2025-11", "actual_value", CALCULATE([Late Delivery Rate], DimDate[year_month] = "2025-11")),
+        ROW("measure", "Total Revenue", "filter_context", "year_month=2025-12", "actual_value", CALCULATE([Total Revenue], DimDate[year_month] = "2025-12")),
+        ROW("measure", "Late Delivery Rate", "filter_context", "year_month=2025-12", "actual_value", CALCULATE([Late Delivery Rate], DimDate[year_month] = "2025-12"))
+    )
+RETURN
+    AllRows
