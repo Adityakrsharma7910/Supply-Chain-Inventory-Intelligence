@@ -1,0 +1,6 @@
+# Optional dependencies required for loading data into MySQL 8.4 (src/load_to_mysql.py)
+# Install alongside requirements.txt:
+#   pip install -r requirements.txt -r requirements-mysql.txt
+sqlalchemy>=2.0.0
+pymysql>=1.1.0
+python-dotenv>=1.0.0

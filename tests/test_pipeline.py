@@ -1,13 +1,29 @@
-"""Automated unit & reconciliation tests for the Supply Chain & Inventory Intelligence project."""
+"""Automated unit, data-integrity, loader-safety, and KPI reconciliation tests."""
 
 from __future__ import annotations
 
 import json
+import sys
 import unittest
 from pathlib import Path
+
+import numpy as np
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.clean_data import calculate_delivery_kpis
+from src.load_to_mysql import (
+    LOAD_PLAN,
+    TableLoadSpec,
+    build_upsert_sql,
+    dataframe_to_records,
+    get_load_order,
+    prepare_dataframe_for_sql,
+)
+
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 
 
@@ -65,6 +81,15 @@ class TestPipelineOutputs(unittest.TestCase):
             rec = json.load(f)
         self.assertTrue(rec["all_reconciled"])
         self.assertEqual(rec["mismatches"], {})
+        self.assertEqual(sum(rec["fk_orphans"].values()), 0)
+        self.assertEqual(
+            rec["staging_reconciliation"]["stg_rows"],
+            rec["staging_reconciliation"]["fact_oi_rows"],
+        )
+        self.assertEqual(
+            rec["staging_reconciliation"]["stg_distinct_orders"],
+            rec["staging_reconciliation"]["fact_del_rows"],
+        )
 
     def test_notebooks_are_valid_json(self):
         nb_dir = PROJECT_ROOT / "notebooks"
@@ -85,6 +110,138 @@ class TestPipelineOutputs(unittest.TestCase):
     def test_visual_artifacts_exist(self):
         self.assertEqual(len(list((PROJECT_ROOT / "reports" / "figures").glob("*.png"))), 10)
         self.assertEqual(len(list((PROJECT_ROOT / "powerbi" / "screenshots").glob("*.png"))), 5)
+
+
+class TestDeliveryKPIs(unittest.TestCase):
+    def test_cancelled_orders_excluded_from_late_rate_denominator(self):
+        sample = pd.DataFrame(
+            {
+                "order_id": [1, 2, 3, 4, 5],
+                "delivery_status": [
+                    "Late delivery",
+                    "Late delivery",
+                    "Shipping on time",
+                    "Advance shipping",
+                    "Shipping canceled",
+                ],
+            }
+        )
+        kpis = calculate_delivery_kpis(sample)
+        self.assertEqual(kpis["total_orders"], 5)
+        self.assertEqual(kpis["delivered_orders"], 4)
+        self.assertEqual(kpis["canceled_orders"], 1)
+        self.assertEqual(kpis["late_orders"], 2)
+        self.assertEqual(kpis["on_time_or_advance_orders"], 2)
+        # 2 late / 4 delivered = 50.0% (NOT 2/5 = 40.0%!)
+        self.assertEqual(kpis["late_delivery_rate_pct"], 50.0)
+        # 1 canceled / 5 total = 20.0%
+        self.assertEqual(kpis["cancellation_rate_pct"], 20.0)
+        # 2 on-time-or-advance / 4 delivered = 50.0%
+        self.assertEqual(kpis["on_time_or_advance_share_pct"], 50.0)
+
+    def test_division_by_zero_safe_when_empty_or_all_canceled(self):
+        empty = pd.DataFrame({"order_id": [], "delivery_status": []})
+        self.assertEqual(calculate_delivery_kpis(empty)["late_delivery_rate_pct"], 0.0)
+        self.assertEqual(calculate_delivery_kpis(empty)["cancellation_rate_pct"], 0.0)
+
+        all_canceled = pd.DataFrame(
+            {
+                "order_id": [10, 11],
+                "delivery_status": ["Shipping canceled", "Shipping canceled"],
+            }
+        )
+        kpis = calculate_delivery_kpis(all_canceled)
+        self.assertEqual(kpis["delivered_orders"], 0)
+        self.assertEqual(kpis["late_delivery_rate_pct"], 0.0)
+        self.assertEqual(kpis["on_time_or_advance_share_pct"], 0.0)
+        self.assertEqual(kpis["cancellation_rate_pct"], 100.0)
+
+    def test_processed_fact_delivery_flags_are_mutually_consistent(self):
+        fd = pd.read_csv(PROCESSED_DIR / "fact_delivery.csv")
+        self.assertTrue((fd["is_delivered"] + fd["is_canceled"] == 1).all())
+        self.assertTrue((fd["is_late"] + fd["is_on_time_or_advance"] == fd["is_delivered"]).all())
+        kpis = calculate_delivery_kpis(fd)
+        with open(PROCESSED_DIR / "data_quality_summary.json", encoding="utf-8") as f:
+            dq = json.load(f)
+        self.assertEqual(kpis["late_delivery_rate_pct"], dq["late_delivery_rate_pct"])
+        self.assertEqual(kpis["cancellation_rate_pct"], dq["cancellation_rate_pct"])
+        self.assertEqual(kpis["on_time_or_advance_share_pct"], dq["on_time_or_advance_share_pct"])
+
+
+class TestMySQLLoaderSafety(unittest.TestCase):
+    def test_loader_source_does_not_use_destructive_replace(self):
+        import ast
+
+        source = (PROJECT_ROOT / "src" / "load_to_mysql.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.keyword) and node.arg == "if_exists":
+                val = node.value.value if isinstance(node.value, ast.Constant) else None
+                self.assertNotEqual(val, "replace", "Destructive if_exists='replace' found in code!")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                self.assertNotEqual(node.func.attr, "to_sql", "pandas to_sql() should not be used in loader!")
+
+    def test_load_order_respects_foreign_key_dependencies(self):
+        order = get_load_order()
+        self.assertEqual(order[0], "stg_orders")
+        # Dimensions before facts
+        for dim in ("dim_product", "dim_customer", "dim_date"):
+            self.assertLess(order.index(dim), order.index("fact_order_items"))
+        self.assertLess(order.index("dim_customer"), order.index("fact_delivery"))
+        self.assertLess(order.index("dim_date"), order.index("fact_delivery"))
+        # Simulated dims before simulated facts
+        self.assertLess(order.index("sim_suppliers"), order.index("sim_products"))
+        self.assertLess(order.index("sim_products"), order.index("sim_inventory_daily"))
+        self.assertLess(order.index("sim_warehouses"), order.index("sim_inventory_daily"))
+        self.assertLess(order.index("sim_products"), order.index("sim_inventory_latest_snapshot"))
+        self.assertLess(order.index("sim_suppliers"), order.index("sim_purchase_orders"))
+        self.assertLess(order.index("sim_products"), order.index("sim_purchase_orders"))
+        self.assertLess(order.index("sim_warehouses"), order.index("sim_purchase_orders"))
+        self.assertIn("sim_inventory_latest_snapshot", order)
+
+    def test_upsert_sql_uses_mysql84_row_alias_syntax(self):
+        sql = build_upsert_sql(
+            "dim_product",
+            ["product_id", "product_name", "category_name"],
+            ["product_id"],
+        )
+        self.assertIn("INSERT INTO `dim_product`", sql)
+        self.assertIn("AS new_row", sql)
+        self.assertIn("ON DUPLICATE KEY UPDATE", sql)
+        self.assertNotIn("`product_id` = new_row.`product_id`", sql)
+        self.assertIn("`product_name` = new_row.`product_name`", sql)
+
+    def test_prepare_dataframe_deduplicates_pks_and_converts_nans(self):
+        spec = TableLoadSpec(
+            table_name="sim_products",
+            csv_filename="sim_products.csv",
+            primary_keys=("product_id",),
+        )
+        df = pd.DataFrame(
+            {
+                "product_id": [1, 1, None, 2],
+                "product_name": ["Old", "New", "Bad", "Good"],
+                "unit_cost_assumption": [10.0, 12.0, 5.0, np.nan],
+                "extra_col": ["x", "y", "z", "w"],
+            }
+        )
+        aligned = prepare_dataframe_for_sql(
+            df,
+            spec,
+            target_columns=["product_id", "product_name", "unit_cost_assumption"],
+        )
+        self.assertEqual(len(aligned), 2)
+        self.assertEqual(list(aligned.columns), ["product_id", "product_name", "unit_cost_assumption"])
+        self.assertEqual(aligned.loc[aligned["product_id"] == 1, "product_name"].iloc[0], "New")
+
+        records = dataframe_to_records(aligned)
+        cost_for_2 = [r["unit_cost_assumption"] for r in records if r["product_id"] == 2][0]
+        self.assertIsNone(cost_for_2)
+
+    def test_mysql_schema_contains_all_loader_tables(self):
+        schema_sql = (PROJECT_ROOT / "sql" / "01_schema.sql").read_text(encoding="utf-8")
+        for spec in LOAD_PLAN:
+            self.assertIn(f"CREATE TABLE IF NOT EXISTS {spec.table_name}", schema_sql)
 
 
 if __name__ == "__main__":

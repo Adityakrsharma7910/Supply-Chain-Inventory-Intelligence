@@ -27,11 +27,11 @@
 
 ## Insight 3 — Elevated Late Delivery Share in Faster Shipping Modes *(Observed / Demo Orders)*
 
-1. **Question:** What share of distinct orders are delivered late, and how do shipping modes and regions compare?
-2. **Evidence:** At validated order grain (`fact_delivery`, `n = 2,400`), **1,289 orders** (**53.71%**) were marked `Late delivery`, with an average actual shipping duration of **3.61 days**. By mode: **First Class = 86.89%** late (avg 2.41 actual vs 1.00 scheduled days), **Second Class = 70.69%** (3.36 vs 2.00 days), **Same Day = 38.98%** (0.51 vs 0.00 days), and **Standard Class = 38.68%** (4.34 vs 4.00 days). Regionally, **Southeast Asia (59.16%)** and **Central America (58.10%)** posted the highest late rates versus **West of USA (48.83%)**. Additionally, **3 rows** showed textual `delivery_status` disagreeing with numeric `shipping_delay_days`.
-3. **Interpretation:** Express tiers appear to miss tighter SLA promises far more often than Standard Class, though route mix and carrier cutoff times also play a role.
+1. **Question:** What share of **delivered** orders are late, what share of **total** orders are cancelled, and how do shipping modes and regions compare?
+2. **Evidence:** At validated order grain (`fact_delivery`, **`2,400` total orders**: **`2,343` delivered**, **`57` cancelled**), **`1,289` orders** were marked `Late delivery` — a **55.01% late delivery rate** among delivered orders (on-time/advance share: **44.99%**, `1,054` orders) and a **2.38% cancellation rate** among all orders. Average actual shipping duration for delivered orders was **3.63 days**. By mode (*% of delivered orders*): **First Class = 89.50%** late (`2.44` vs `1.00` scheduled days; `2.91%` cancelled), **Second Class = 72.27%** (`3.39` vs `2.00` days; `2.18%` cancelled), **Same Day = 39.66%** (`0.51` vs `0.00` days; `1.69%` cancelled), and **Standard Class = 39.61%** (`4.35` vs `4.00` days; `2.34%` cancelled). Regionally, **Central America (60.32%)** and **Southeast Asia (60.31%)** posted the highest delivered late rates versus **West of USA (49.76%)**. Additionally, **3 rows** showed textual `delivery_status` disagreeing with numeric `shipping_delay_days`.
+3. **Interpretation:** Express tiers miss tighter SLA promises far more often than Standard Class; excluding cancelled orders prevents understating the true late-delivery rate on fulfilled shipments.
 4. **Limitation:** A shipping mode with higher late share is not automatically caused by poor carrier execution — SLA promises differ sharply by mode, and carrier/warehouse handoff timestamps are unavailable.
-5. **Action:** Review SLA promise realism for First Class / Second Class, investigate cross-border bottlenecks in Southeast Asia and Central America, and audit source logging for the 3 status-vs-days discrepancies.
+5. **Action:** Review SLA promise realism for First Class / Second Class, investigate cross-border bottlenecks in Central America and Southeast Asia, and audit source logging for the 3 status-vs-days discrepancies.
 
 ---
 

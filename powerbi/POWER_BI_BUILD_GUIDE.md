@@ -1,69 +1,67 @@
 # Power BI Desktop Build Guide (`Supply_Chain_Dashboard.pbix`)
 
-> **Why is there no binary `.pbix` committed?**  
-> `.pbix` is a proprietary Power BI Desktop binary created interactively in Windows Power BI Desktop. Rather than committing a broken/empty placeholder, this folder gives you:
-> - Ready-to-import star-schema CSV tables in `data/processed/` (or MySQL tables via `sql/01_schema.sql` + `src/load_to_mysql.py`)
-> - Validated DAX measures in [`dax_measures.dax`](dax_measures.dax)
-> - Exact schema & grain rules in [`star_schema_model.md`](star_schema_model.md)
-> - Visual design reference PNGs for all 5 pages in [`screenshots/`](screenshots/)
+> **Completion Status — Honest Note:**  
+> Power BI Desktop (`PBIDesktop.exe`) is **not installed** in this execution environment, and `.pbix` is a proprietary binary format that cannot be safely generated via script. **No fake `.pbix` file has been created.**  
+> Everything needed to build the real interactive dashboard in ~20–30 minutes is ready here:
+> - Import-ready CSVs in `data/processed/` (after running `python src/run_pipeline.py`) or MySQL 8.4 tables (`sql/01_schema.sql` + `src/load_to_mysql.py`)
+> - Corrected, validated DAX measures in [`dax_measures.dax`](dax_measures.dax)
+> - Star-schema ER diagram & grain rules in [`star_schema_model.md`](star_schema_model.md)
+> - Reference layout preview PNGs in [`screenshots/`](screenshots/)
 
 ---
 
 ## Step 1 — Load Data & Build the Model
 
 1. Open **Power BI Desktop**.
-2. Choose **Get Data → Text/CSV** (or **MySQL database** pointing to `supply_chain_intelligence`).
-3. Import these 10 tables from `data/processed/` and rename cleanly:
-   - `dim_date.csv` → `DimDate`
+2. Choose **Get Data → Text/CSV** (from `data/processed/`) or **MySQL database** (`supply_chain_intelligence`).
+3. Import these 10 tables and rename cleanly:
+   - `dim_date.csv` → `DimDate` (**mark as Date Table** on `date`)
    - `dim_product.csv` → `DimProduct`
    - `dim_customer.csv` → `DimCustomer`
    - `fact_order_items.csv` → `FactOrderItems`
    - `fact_delivery.csv` → `FactDelivery`
-   - `sim_suppliers.csv` → `DimSupplier`
-   - `sim_warehouses.csv` → `DimWarehouse`
-   - `sim_inventory_daily.csv` → `FactInventoryDaily`
-   - `sim_inventory_latest_snapshot.csv` → `FactInventoryLatestSnapshot`
-   - `sim_purchase_orders.csv` → `FactPurchaseOrders`
-4. Mark `DimDate` as a **Date Table** (`Table tools → Mark as date table → date`).
-5. Create the one-to-many relationships shown in [`star_schema_model.md`](star_schema_model.md).
-6. Add a blank table `_Measures` and paste all measures from [`dax_measures.dax`](dax_measures.dax), organised into the 4 display folders.
-7. Before designing visuals, drop `[Total Revenue]`, `[Total Profit]`, `[Distinct Orders]`, `[Late Delivery Rate]`, `[SIM] Inventory Value (Assumed Cost)`, and `[SIM] Product-Warehouse Pairs Below ROP` into a plain Table visual and confirm they match `data/processed/reconciliation_report.json`!
+   - `sim_suppliers.csv` → `DimSupplier` *(SIMULATED DEMO DATA)*
+   - `sim_warehouses.csv` → `DimWarehouse` *(SIMULATED DEMO DATA)*
+   - `sim_inventory_daily.csv` → `FactInventoryDaily` *(SIMULATED DEMO DATA)*
+   - `sim_inventory_latest_snapshot.csv` → `FactInventoryLatestSnapshot` *(SIMULATED DEMO DATA)*
+   - `sim_purchase_orders.csv` → `FactPurchaseOrders` *(SIMULATED DEMO DATA)*
+4. Create single-direction one-to-many (`1:*`) relationships per [`star_schema_model.md`](star_schema_model.md). Never join two fact tables directly.
+5. Create a blank `_Measures` table and paste every measure from [`dax_measures.dax`](dax_measures.dax).
+6. **Reconcile before polishing:** drop `[Total Revenue]`, `[Total Profit]`, `[Total Orders (Delivery)]`, `[Delivered Orders]`, `[Cancelled Orders]`, `[Late Delivery Rate]`, `[Cancellation Rate]`, `[On-Time or Advance Share]`, `[SIM] Inventory Value (Assumed Cost)`, and `[SIM] Product-Warehouse Pairs Below ROP` into a plain Table visual and verify they match `data/processed/reconciliation_report.json`.
 
 ---
 
 ## Step 2 — Build the 5 Dashboard Pages
 
 ### Page 1 — Executive Overview
-- **Preview:** `screenshots/01_executive_overview.png`
-- **Cards:** `[Total Revenue]`, `[Total Profit]`, `[Distinct Orders]`, `[Late Delivery Rate]`, `[SIM] Inventory Value (Assumed Cost)`, `[SIM] Product-Warehouse Pairs Below ROP`
-- **Charts:** Monthly Revenue (line), Revenue by Category (horizontal bar), Profit by Region (horizontal bar), Inventory Status (column — labelled `SIMULATED`)
-- **Slicers:** `DimDate[year_month]`, `FactOrderItems[order_region]`, `DimProduct[category_name]`, `FactOrderItems[shipping_mode]`
+- **Cards:** `[Total Revenue]` (Total Sales), `[Total Profit]`, `[Profit Margin]`, `[Distinct Orders]` (Total Orders), `[Late Delivery Rate]` *(Late ÷ Delivered)*
+- **Visuals:** Monthly Sales Trend (line), Revenue by Category (bar), Profit by Region (bar), `[SIM]` Inventory Status snapshot (clearly tagged `SIMULATED DEMO DATA`)
+- **Slicers:** Date (`DimDate[year_month]`), Region, Category, Shipping Mode
 
-### Page 2 — Inventory Intelligence (`SIMULATED INVENTORY` banner!)
-- **Preview:** `screenshots/02_inventory_intelligence_simulated.png`
-- **Prominent header badge:** **`SIMULATED INVENTORY — DO NOT TREAT AS ACTUAL WAREHOUSE STOCK`**
-- **Cards:** `[SIM] Available Stock`, `[SIM] Inventory Value (Assumed Cost)`, `[SIM] Product-Warehouse Pairs Below ROP`, `[SIM] Critical or Stockout Pairs`, `[SIM] Avg Days of Cover`
-- **Charts:** Closing Stock vs ROP (clustered bar), Stock Status by Category (stacked bar), Daily Closing Stock Movement (line), Monthly Simulated Stockout Events (line)
-- **Detail Table:** `product_name`, `warehouse_id`, `closing_stock`, `reorder_point`, `days_of_cover`, `stock_status`
+### Page 2 — Sales Analysis
+- **Cards:** `[Total Revenue]`, `[Total Profit]`, `[Profit Margin]`, `[Total Discount Amount]`, `[Distinct Orders]`
+- **Visuals:** Sales by Category (bar), Sales by Region (bar/map), Monthly Sales & Profit (line), Top Products by Revenue (bar), Discount Rate vs Profit (scatter)
 
-### Page 3 — Sales & Profitability
-- **Preview:** `screenshots/03_sales_profitability.png`
-- **Cards:** `[Total Revenue]`, `[Total Profit]`, `[Profit Margin]`, `[Distinct Orders]`, `[Total Discount Amount]`
-- **Charts:** Monthly Sales vs Profit (line), Top Products by Revenue (bar), Category Revenue (bar), Discount Rate vs Profit (scatter)
+### Page 3 — Delivery Performance
+- **Banner:** `Note: Late Delivery Rate = Late Orders ÷ Delivered Orders (excludes Shipping canceled)`
+- **Cards:** `[Late Orders]`, `[Delivered Orders]`, `[On-Time or Advance Share]`, `[Cancellation Rate]`, `[Avg Actual Shipping Days (Delivered)]`
+- **Visuals:** Delivery Status Distribution (bar/donut), Late Delivery Rate by Shipping Mode (column), Late Delivery Rate by Region (bar), Monthly Delay Trend (line), Actual vs Scheduled Days (clustered column)
 
-### Page 4 — Supplier Performance (`SIMULATED SUPPLIERS` banner!)
-- **Preview:** `screenshots/04_supplier_performance_simulated.png`
-- **Prominent header badge:** **`SIMULATED SUPPLIERS & POs ONLY`**
-- **Cards:** `[SIM] Synthetic Suppliers`, `[SIM] Total POs`, `[SIM] Avg Assumed Lead Time`, `[SIM] Late Receipt Rate`
-- **Charts:** Assumed Lead Time by Supplier (bar), Simulated PO Status (column), Simulated Avg Receipt Delay (bar), Simulated PO Value by Supplier (bar)
+### Page 4 — Inventory Intelligence *(Banner: `SIMULATED DEMO DATA`)*
+- **Banner (must stay visible when exported):** **`SIMULATED DEMO DATA — NOT ACTUAL WAREHOUSE STOCK`**
+- **Cards:** `[SIM] Available Stock` (Closing Stock), `[SIM] Inventory Value (Assumed Cost)`, `[SIM] Product-Warehouse Pairs Below ROP`, `[SIM] Critical or Stockout Pairs`, `[SIM] Avg Days of Cover`
+- **Visuals:** Closing Stock vs Reorder Point (clustered bar), Stock Status by Category (stacked bar), Daily Closing Stock Movement (line), Monthly Simulated Stockout Events (line)
+- **Table:** Product, Warehouse, Closing Stock, Reorder Point, Days of Cover, Stock Status
 
-### Page 5 — Delivery & Logistics
-- **Preview:** `screenshots/05_delivery_logistics.png`
-- **Cards:** `[Delivery Orders]`, `[Late Orders]`, `[On-Time or Advance Share]`, `[Avg Actual Shipping Days]`
-- **Charts:** Late Delivery Rate by Shipping Mode (column), Late Delivery Rate by Region (bar), Monthly Avg Shipping Delay Trend (line), Actual vs Scheduled Shipping Duration (clustered column)
+### Page 5 — Supplier & Procurement *(Banner: `SIMULATED DEMO DATA`)*
+- **Banner (must stay visible when exported):** **`SIMULATED DEMO DATA — SYNTHETIC SUPPLIERS & POs ONLY`**
+- **Cards:** `[SIM] Total POs`, `[SIM] Supplier On-Time Rate`, `[SIM] Avg Assumed Lead Time`, `[SIM] Late Receipt Rate`, `[SIM] Total PO Value (Assumed Cost)`
+- **Visuals:** Purchase Order Status (column), Supplier On-Time Rate by Supplier (bar), Assumed Lead Time by Supplier (bar), Simulated Receipt Delay (bar), Procurement Spend by Supplier (bar)
 
 ---
 
-## Step 3 — Save & Capture Real Screenshots
+## Step 3 — Save & Verify
 
-Save the file as `powerbi/Supply_Chain_Dashboard.pbix`, verify every page passes the **Dashboard Design Checklist** (consistent fonts, clear currency labels, visible simulation badges when exported, no contradictory slicers), and replace the preview PNGs in `powerbi/screenshots/` with your actual Power BI Desktop screenshots if desired.
+1. Save as `powerbi/Supply_Chain_Dashboard.pbix`.
+2. Export each page screenshot to `powerbi/screenshots/` if you want live Power BI screenshots in `README.md`.
+3. Verify all `SIMULATED DEMO DATA` banners remain clearly visible on Pages 4 and 5 (and on any simulated KPI card on Page 1).

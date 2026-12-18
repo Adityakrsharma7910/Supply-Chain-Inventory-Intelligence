@@ -32,6 +32,63 @@ REAL_DATASET_NAME = "DataCoSupplyChainDataset.csv"
 DEMO_DATASET_NAME = "sample_dataco_demo.csv"
 
 
+DELIVERED_STATUSES = ("late delivery", "advance shipping", "shipping on time")
+ON_TIME_OR_ADVANCE_STATUSES = ("advance shipping", "shipping on time")
+CANCELED_STATUS = "shipping canceled"
+LATE_STATUS = "late delivery"
+
+
+def calculate_delivery_kpis(fact_delivery: pd.DataFrame) -> Dict[str, object]:
+    """Compute order-grain delivery KPIs using consistent business definitions.
+
+    Definitions:
+      - Delivered Orders          = Late delivery + Advance shipping + Shipping on time
+      - Late Orders               = Late delivery
+      - On-Time or Advance Orders = Advance shipping + Shipping on time
+      - Cancelled Orders          = Shipping canceled
+      - Late Delivery Rate (%)    = Late Orders / Delivered Orders * 100
+      - Cancellation Rate (%)     = Cancelled Orders / Total Orders * 100
+      - On-Time/Advance Share (%) = On-Time or Advance Orders / Delivered Orders * 100
+    """
+    total_orders = int(fact_delivery["order_id"].nunique()) if "order_id" in fact_delivery.columns and len(fact_delivery) else 0
+    if total_orders == 0:
+        return {
+            "total_orders": 0,
+            "delivered_orders": 0,
+            "late_orders": 0,
+            "on_time_or_advance_orders": 0,
+            "canceled_orders": 0,
+            "late_delivery_rate_pct": 0.0,
+            "cancellation_rate_pct": 0.0,
+            "on_time_or_advance_share_pct": 0.0,
+        }
+
+    status_norm = fact_delivery["delivery_status"].fillna("").str.strip().str.lower()
+    delivered_orders = int(status_norm.isin(DELIVERED_STATUSES).sum())
+    late_orders = int(status_norm.eq(LATE_STATUS).sum())
+    on_time_or_advance_orders = int(status_norm.isin(ON_TIME_OR_ADVANCE_STATUSES).sum())
+    canceled_orders = int(status_norm.eq(CANCELED_STATUS).sum())
+
+    late_rate = round(100.0 * late_orders / delivered_orders, 2) if delivered_orders > 0 else 0.0
+    cancel_rate = round(100.0 * canceled_orders / total_orders, 2) if total_orders > 0 else 0.0
+    on_time_share = (
+        round(100.0 * on_time_or_advance_orders / delivered_orders, 2)
+        if delivered_orders > 0
+        else 0.0
+    )
+
+    return {
+        "total_orders": total_orders,
+        "delivered_orders": delivered_orders,
+        "late_orders": late_orders,
+        "on_time_or_advance_orders": on_time_or_advance_orders,
+        "canceled_orders": canceled_orders,
+        "late_delivery_rate_pct": late_rate,
+        "cancellation_rate_pct": cancel_rate,
+        "on_time_or_advance_share_pct": on_time_share,
+    }
+
+
 def resolve_input_file(input_path: Path | None = None) -> Tuple[Path, bool]:
     """Return (csv_path, is_demo_data)."""
     if input_path is not None:
@@ -213,11 +270,16 @@ def clean_dataset(input_path: Path | None = None, output_dir: Path = PROCESSED_D
         df["order_date_only"] = df["order_date"].dt.normalize()
 
     if "delivery_status" in df.columns:
-        df["is_late"] = (
-            df["delivery_status"].fillna("").str.lower().eq("late delivery").astype(int)
-        )
+        status_norm = df["delivery_status"].fillna("").str.strip().str.lower()
+        df["is_late"] = status_norm.eq(LATE_STATUS).astype(int)
+        df["is_delivered"] = status_norm.isin(DELIVERED_STATUSES).astype(int)
+        df["is_on_time_or_advance"] = status_norm.isin(ON_TIME_OR_ADVANCE_STATUSES).astype(int)
+        df["is_canceled"] = status_norm.eq(CANCELED_STATUS).astype(int)
     else:
         df["is_late"] = 0
+        df["is_delivered"] = 0
+        df["is_on_time_or_advance"] = 0
+        df["is_canceled"] = 0
 
     # Check disagreement between delivery_status and numeric shipping_delay_days (guide p.12)
     status_numeric_disagreements = 0
@@ -346,6 +408,9 @@ def clean_dataset(input_path: Path | None = None, output_dir: Path = PROCESSED_D
         "days_for_shipment_scheduled": "max",
         "shipping_delay_days": "max",
         "is_late": "max",
+        "is_delivered": "max",
+        "is_on_time_or_advance": "max",
+        "is_canceled": "max",
         "is_demo_data": "max",
     }
     agg_spec = {k: v for k, v in agg_spec.items() if k in df.columns}
@@ -364,8 +429,14 @@ def clean_dataset(input_path: Path | None = None, output_dir: Path = PROCESSED_D
     distinct_products = int(dim_product["product_id"].nunique())
     distinct_customers = int(dim_customer["customer_id"].nunique())
 
-    late_orders = int(fact_delivery["is_late"].sum())
-    late_rate_pct = round(100.0 * late_orders / distinct_orders, 2) if distinct_orders else 0.0
+    delivery_kpis = calculate_delivery_kpis(fact_delivery)
+    late_orders = int(delivery_kpis["late_orders"])
+    delivered_orders = int(delivery_kpis["delivered_orders"])
+    canceled_orders = int(delivery_kpis["canceled_orders"])
+    on_time_or_advance_orders = int(delivery_kpis["on_time_or_advance_orders"])
+    late_rate_pct = float(delivery_kpis["late_delivery_rate_pct"])
+    cancellation_rate_pct = float(delivery_kpis["cancellation_rate_pct"])
+    on_time_share_pct = float(delivery_kpis["on_time_or_advance_share_pct"])
 
     summary = {
         "source_filename": src_path.name,
@@ -397,8 +468,13 @@ def clean_dataset(input_path: Path | None = None, output_dir: Path = PROCESSED_D
         "total_net_sales": round(float(fact_order_items["order_item_total"].sum()), 2) if "order_item_total" in fact_order_items.columns else None,
         "total_profit": round(float(fact_order_items["profit"].sum()), 2),
         "profit_margin_pct": round(100.0 * float(fact_order_items["profit"].sum()) / float(fact_order_items["sales"].sum()), 2),
+        "delivered_orders": delivered_orders,
+        "canceled_orders": canceled_orders,
+        "on_time_or_advance_orders": on_time_or_advance_orders,
         "late_orders": late_orders,
         "late_delivery_rate_pct": late_rate_pct,
+        "cancellation_rate_pct": cancellation_rate_pct,
+        "on_time_or_advance_share_pct": on_time_share_pct,
         "cleaning_decisions": [
             f"Loaded {src_path.name} with {encoding_used} encoding.",
             "Standardised all column names to lowercase snake_case and coalesced known DataCo date/profit aliases.",

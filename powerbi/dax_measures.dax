@@ -1,7 +1,9 @@
 // =============================================================================
 // DAX Measure Library — Supply Chain & Inventory Intelligence System
-// IMPORTANT: Keep historical measures and SIMULATED inventory/supplier measures
-// in separate display folders so stakeholders never mix the two streams.
+// IMPORTANT:
+//   - Keep observed/demo historical measures and SIMULATED DEMO DATA measures
+//     in separate display folders so stakeholders never mix the two streams.
+//   - Delivery KPIs EXCLUDE 'Shipping canceled' orders from Delivered Orders!
 // =============================================================================
 
 // -----------------------------------------------------------------------------
@@ -48,11 +50,29 @@ RETURN
     DIVIDE([Total Revenue] - PrevMonth, PrevMonth, BLANK())
 
 // -----------------------------------------------------------------------------
-// Display Folder: 02 Delivery & Logistics (Validated Order Grain: FactDelivery)
+// Display Folder: 02 Delivery Performance (Order Grain: FactDelivery)
+// Definitions:
+//   Delivered Orders        = Late delivery + Advance shipping + Shipping on time
+//   Cancelled Orders        = Shipping canceled (excluded from Delivered!)
+//   Late Delivery Rate      = Late Orders / Delivered Orders
+//   Cancellation Rate       = Cancelled Orders / Total Orders
+//   On-Time / Advance Share = (On-Time + Advance) / Delivered Orders
 // -----------------------------------------------------------------------------
 
-Delivery Orders =
+Total Orders (Delivery) =
 DISTINCTCOUNT(FactDelivery[order_id])
+
+Delivered Orders =
+CALCULATE(
+    DISTINCTCOUNT(FactDelivery[order_id]),
+    FactDelivery[is_delivered] = 1
+)
+
+Cancelled Orders =
+CALCULATE(
+    DISTINCTCOUNT(FactDelivery[order_id]),
+    FactDelivery[is_canceled] = 1
+)
 
 Late Orders =
 CALCULATE(
@@ -60,24 +80,43 @@ CALCULATE(
     FactDelivery[is_late] = 1
 )
 
+On-Time or Advance Orders =
+CALCULATE(
+    DISTINCTCOUNT(FactDelivery[order_id]),
+    FactDelivery[is_on_time_or_advance] = 1
+)
+
 Late Delivery Rate =
-DIVIDE([Late Orders], [Delivery Orders], 0)
+DIVIDE([Late Orders], [Delivered Orders], 0)
+
+Cancellation Rate =
+DIVIDE([Cancelled Orders], [Total Orders (Delivery)], 0)
 
 On-Time or Advance Share =
-1 - [Late Delivery Rate]
+DIVIDE([On-Time or Advance Orders], [Delivered Orders], 0)
 
-Avg Actual Shipping Days =
-AVERAGE(FactDelivery[days_for_shipping_real])
+Avg Actual Shipping Days (Delivered) =
+CALCULATE(
+    AVERAGE(FactDelivery[days_for_shipping_real]),
+    FactDelivery[is_delivered] = 1
+)
 
-Avg Scheduled Shipping Days =
-AVERAGE(FactDelivery[days_for_shipment_scheduled])
+Avg Scheduled Shipping Days (Delivered) =
+CALCULATE(
+    AVERAGE(FactDelivery[days_for_shipment_scheduled]),
+    FactDelivery[is_delivered] = 1
+)
 
-Avg Shipping Delay Days =
-AVERAGE(FactDelivery[shipping_delay_days])
+Avg Shipping Delay Days (Delivered) =
+CALCULATE(
+    AVERAGE(FactDelivery[shipping_delay_days]),
+    FactDelivery[is_delivered] = 1
+)
 
 // -----------------------------------------------------------------------------
-// Display Folder: 03 SIMULATED Inventory (Latest Snapshot — DO NOT SUM HISTORY!)
+// Display Folder: 03 SIMULATED Inventory (SIMULATED DEMO DATA ONLY)
 // FactInventoryLatestSnapshot has strictly ONE row per (product_id, warehouse_id)
+// NEVER sum closing_stock across historical dates!
 // -----------------------------------------------------------------------------
 
 [SIM] Available Stock =
@@ -141,7 +180,7 @@ SUM(FactInventoryDaily[stockout_flag])
 SUM(FactInventoryDaily[unfulfilled_demand])
 
 // -----------------------------------------------------------------------------
-// Display Folder: 04 SIMULATED Supplier & PO Performance
+// Display Folder: 04 SIMULATED Supplier & Procurement (SIMULATED DEMO DATA ONLY)
 // -----------------------------------------------------------------------------
 
 [SIM] Synthetic Suppliers =
@@ -163,8 +202,14 @@ CALCULATE(
     FactPurchaseOrders[is_late_receipt] = 1
 )
 
+[SIM] On-Time Received POs =
+[SIM] Received POs - [SIM] Late Received POs
+
 [SIM] Late Receipt Rate =
 DIVIDE([SIM] Late Received POs, [SIM] Received POs, 0)
+
+[SIM] Supplier On-Time Rate =
+DIVIDE([SIM] On-Time Received POs, [SIM] Received POs, 0)
 
 [SIM] Avg Assumed Lead Time =
 AVERAGE(DimSupplier[assumed_lead_time_days])

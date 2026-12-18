@@ -1,7 +1,26 @@
 {
   "all_reconciled": true,
-  "checks_run": 16,
+  "checks_run": 24,
   "mismatches": {},
+  "staging_reconciliation": {
+    "stg_rows": 4556,
+    "stg_distinct_order_items": 4556,
+    "stg_distinct_orders": 2400,
+    "fact_oi_rows": 4556,
+    "fact_oi_distinct_items": 4556,
+    "fact_oi_distinct_orders": 2400,
+    "fact_del_rows": 2400,
+    "fact_del_distinct_orders": 2400
+  },
+  "fk_orphans": {
+    "foi_product": 0,
+    "foi_customer": 0,
+    "fd_customer": 0,
+    "sp_supplier": 0,
+    "sid_product": 0,
+    "sid_warehouse": 0,
+    "spo_supplier": 0
+  },
   "sql_kpis": {
     "order_items": 4556.0,
     "distinct_order_items": 4556.0,
@@ -10,8 +29,13 @@
     "total_profit": 169012.45,
     "delivery_rows": 2400.0,
     "delivery_distinct_orders": 2400.0,
+    "delivered_orders": 2343.0,
+    "canceled_orders": 57.0,
+    "on_time_or_advance_orders": 1054.0,
     "late_orders": 1289.0,
-    "late_delivery_rate_pct": 53.71
+    "late_delivery_rate_pct": 55.01,
+    "cancellation_rate_pct": 2.38,
+    "on_time_or_advance_share_pct": 44.99
   },
   "sql_inventory_latest": {
     "latest_rows": 72.0,

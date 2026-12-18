@@ -47,9 +47,13 @@ CREATE TABLE IF NOT EXISTS stg_orders (
     delivery_status             VARCHAR(50),
     order_status                VARCHAR(50),
     is_late                     TINYINT(1),
+    is_delivered                TINYINT(1),
+    is_on_time_or_advance       TINYINT(1),
+    is_canceled                 TINYINT(1),
     order_year                  INT,
     order_month                 INT,
     order_month_start           DATE,
+    order_date_only             DATE,
     is_demo_data                TINYINT(1) DEFAULT 0
 );
 
@@ -144,6 +148,9 @@ CREATE TABLE IF NOT EXISTS fact_delivery (
     days_for_shipment_scheduled INT,
     shipping_delay_days         INT,
     is_late                     TINYINT(1) NOT NULL,
+    is_delivered                TINYINT(1) NOT NULL,
+    is_on_time_or_advance       TINYINT(1) NOT NULL,
+    is_canceled                 TINYINT(1) NOT NULL,
     is_demo_data                TINYINT(1) DEFAULT 0,
     INDEX idx_fd_date (order_date),
     INDEX idx_fd_mode (shipping_mode),
@@ -216,6 +223,32 @@ CREATE TABLE IF NOT EXISTS sim_inventory_daily (
     CONSTRAINT fk_sid_warehouse FOREIGN KEY (warehouse_id) REFERENCES sim_warehouses (warehouse_id)
 );
 
+-- Grain: strictly ONE latest snapshot row per (product_id, warehouse_id)
+CREATE TABLE IF NOT EXISTS sim_inventory_latest_snapshot (
+    date                    DATE NOT NULL,
+    product_id              INT NOT NULL,
+    warehouse_id            VARCHAR(20) NOT NULL,
+    opening_stock           INT NOT NULL,
+    receipts                INT NOT NULL,
+    demand                  INT NOT NULL,
+    fulfilled_demand        INT NOT NULL,
+    unfulfilled_demand      INT NOT NULL,
+    closing_stock           INT NOT NULL,
+    on_order_qty            INT NOT NULL,
+    avg_daily_demand        DECIMAL(12, 4) NOT NULL,
+    safety_stock            INT NOT NULL,
+    reorder_point           INT NOT NULL,
+    days_of_cover           DECIMAL(12, 2) NULL,
+    unit_cost_assumption    DECIMAL(12, 2) NOT NULL,
+    inventory_value_assumed DECIMAL(14, 2) NOT NULL,
+    stockout_flag           TINYINT(1) NOT NULL,
+    stock_status            VARCHAR(30) NOT NULL,
+    is_simulated            TINYINT(1) DEFAULT 1,
+    PRIMARY KEY (product_id, warehouse_id),
+    CONSTRAINT fk_sils_product   FOREIGN KEY (product_id) REFERENCES sim_products (product_id),
+    CONSTRAINT fk_sils_warehouse FOREIGN KEY (warehouse_id) REFERENCES sim_warehouses (warehouse_id)
+);
+
 -- Grain: one row per simulated purchase order (po_id)
 CREATE TABLE IF NOT EXISTS sim_purchase_orders (
     po_id                   VARCHAR(20) PRIMARY KEY,
@@ -254,7 +287,10 @@ SELECT
     days_for_shipment_scheduled,
     days_for_shipping_real,
     shipping_delay_days,
-    is_late
+    is_late,
+    is_delivered,
+    is_on_time_or_advance,
+    is_canceled
 FROM fact_delivery;
 
 -- Latest simulated inventory snapshot view (one row per product x warehouse)

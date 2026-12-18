@@ -1,7 +1,12 @@
 """Local SQLite verification & KPI reconciliation against Python outputs.
 
-This lets you execute and reconcile every core SQL KPI without needing a running
-MySQL server. The MySQL 8.4 scripts live in sql/01_schema.sql .. sql/06_supplier_analysis.sql.
+Loads `stg_orders` plus all dimension, fact, and simulated tables into SQLite and
+executes SQL equivalents of:
+  - Staging-to-fact reconciliation (DQ1)
+  - Foreign-key referential integrity checks (DQ4)
+  - Corrected delivery KPIs (Late / Delivered, Cancelled / Total, On-Time+Advance / Delivered)
+  - Inventory latest snapshot (`ROW_NUMBER()` window function) & balance equations
+  - Purchase order receipt metrics
 """
 
 from __future__ import annotations
@@ -17,18 +22,19 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 DB_PATH = PROCESSED_DIR / "supply_chain_verify.db"
 
-TABLES = [
-    "dim_product",
-    "dim_customer",
-    "dim_date",
-    "fact_order_items",
-    "fact_delivery",
-    "sim_products",
-    "sim_suppliers",
-    "sim_warehouses",
-    "sim_inventory_daily",
-    "sim_inventory_latest_snapshot",
-    "sim_purchase_orders",
+TABLE_SOURCES = [
+    ("stg_orders", "orders_cleaned.csv"),
+    ("dim_product", "dim_product.csv"),
+    ("dim_customer", "dim_customer.csv"),
+    ("dim_date", "dim_date.csv"),
+    ("fact_order_items", "fact_order_items.csv"),
+    ("fact_delivery", "fact_delivery.csv"),
+    ("sim_products", "sim_products.csv"),
+    ("sim_suppliers", "sim_suppliers.csv"),
+    ("sim_warehouses", "sim_warehouses.csv"),
+    ("sim_inventory_daily", "sim_inventory_daily.csv"),
+    ("sim_inventory_latest_snapshot", "sim_inventory_latest_snapshot.csv"),
+    ("sim_purchase_orders", "sim_purchase_orders.csv"),
 ]
 
 
@@ -37,9 +43,9 @@ def load_sqlite_db(processed_dir: Path = PROCESSED_DIR, db_path: Path = DB_PATH)
         db_path.unlink()
     conn = sqlite3.connect(db_path)
     try:
-        for table in TABLES:
-            csv_path = processed_dir / f"{table}.csv"
-            df = pd.read_csv(csv_path)
+        for table, csv_name in TABLE_SOURCES:
+            csv_path = processed_dir / csv_name
+            df = pd.read_csv(csv_path, low_memory=False)
             df.to_sql(table, conn, if_exists="replace", index=False)
     finally:
         conn.close()
@@ -56,6 +62,38 @@ def run_reconciliation(processed_dir: Path = PROCESSED_DIR, db_path: Path = DB_P
 
     conn = sqlite3.connect(db_path)
     try:
+        # Staging-to-fact reconciliation (SQLite equivalent of DQ1)
+        stg_recon = pd.read_sql_query(
+            """
+            SELECT
+                (SELECT COUNT(*) FROM stg_orders)                            AS stg_rows,
+                (SELECT COUNT(DISTINCT order_item_id) FROM stg_orders)       AS stg_distinct_order_items,
+                (SELECT COUNT(DISTINCT order_id) FROM stg_orders)            AS stg_distinct_orders,
+                (SELECT COUNT(*) FROM fact_order_items)                      AS fact_oi_rows,
+                (SELECT COUNT(DISTINCT order_item_id) FROM fact_order_items) AS fact_oi_distinct_items,
+                (SELECT COUNT(DISTINCT order_id) FROM fact_order_items)      AS fact_oi_distinct_orders,
+                (SELECT COUNT(*) FROM fact_delivery)                         AS fact_del_rows,
+                (SELECT COUNT(DISTINCT order_id) FROM fact_delivery)         AS fact_del_distinct_orders
+            """,
+            conn,
+        ).iloc[0].to_dict()
+
+        # Foreign-key orphan checks (SQLite equivalent of DQ4)
+        fk_orphans = pd.read_sql_query(
+            """
+            SELECT
+                (SELECT COUNT(*) FROM fact_order_items f LEFT JOIN dim_product p ON p.product_id = f.product_id WHERE p.product_id IS NULL) AS foi_product,
+                (SELECT COUNT(*) FROM fact_order_items f LEFT JOIN dim_customer c ON c.customer_id = f.customer_id WHERE c.customer_id IS NULL) AS foi_customer,
+                (SELECT COUNT(*) FROM fact_delivery f LEFT JOIN dim_customer c ON c.customer_id = f.customer_id WHERE c.customer_id IS NULL) AS fd_customer,
+                (SELECT COUNT(*) FROM sim_products p LEFT JOIN sim_suppliers s ON s.supplier_id = p.supplier_id WHERE s.supplier_id IS NULL) AS sp_supplier,
+                (SELECT COUNT(*) FROM sim_inventory_daily i LEFT JOIN sim_products p ON p.product_id = i.product_id WHERE p.product_id IS NULL) AS sid_product,
+                (SELECT COUNT(*) FROM sim_inventory_daily i LEFT JOIN sim_warehouses w ON w.warehouse_id = i.warehouse_id WHERE w.warehouse_id IS NULL) AS sid_warehouse,
+                (SELECT COUNT(*) FROM sim_purchase_orders po LEFT JOIN sim_suppliers s ON s.supplier_id = po.supplier_id WHERE s.supplier_id IS NULL) AS spo_supplier
+            """,
+            conn,
+        ).iloc[0].to_dict()
+
+        # Core sales & corrected delivery KPIs (excluding cancelled orders from delivered denominator!)
         sql_kpis = pd.read_sql_query(
             """
             SELECT
@@ -66,9 +104,16 @@ def run_reconciliation(processed_dir: Path = PROCESSED_DIR, db_path: Path = DB_P
                 (SELECT ROUND(SUM(profit), 2) FROM fact_order_items) AS total_profit,
                 (SELECT COUNT(*) FROM fact_delivery) AS delivery_rows,
                 (SELECT COUNT(DISTINCT order_id) FROM fact_delivery) AS delivery_distinct_orders,
+                (SELECT COUNT(DISTINCT CASE WHEN is_delivered = 1 THEN order_id END) FROM fact_delivery) AS delivered_orders,
+                (SELECT COUNT(DISTINCT CASE WHEN is_canceled = 1 THEN order_id END) FROM fact_delivery) AS canceled_orders,
+                (SELECT COUNT(DISTINCT CASE WHEN is_on_time_or_advance = 1 THEN order_id END) FROM fact_delivery) AS on_time_or_advance_orders,
                 (SELECT COUNT(DISTINCT CASE WHEN is_late = 1 THEN order_id END) FROM fact_delivery) AS late_orders,
                 (SELECT ROUND(100.0 * COUNT(DISTINCT CASE WHEN is_late = 1 THEN order_id END)
-                    / NULLIF(COUNT(DISTINCT order_id), 0), 2) FROM fact_delivery) AS late_delivery_rate_pct
+                    / NULLIF(COUNT(DISTINCT CASE WHEN is_delivered = 1 THEN order_id END), 0), 2) FROM fact_delivery) AS late_delivery_rate_pct,
+                (SELECT ROUND(100.0 * COUNT(DISTINCT CASE WHEN is_canceled = 1 THEN order_id END)
+                    / NULLIF(COUNT(DISTINCT order_id), 0), 2) FROM fact_delivery) AS cancellation_rate_pct,
+                (SELECT ROUND(100.0 * COUNT(DISTINCT CASE WHEN is_on_time_or_advance = 1 THEN order_id END)
+                    / NULLIF(COUNT(DISTINCT CASE WHEN is_delivered = 1 THEN order_id END), 0), 2) FROM fact_delivery) AS on_time_or_advance_share_pct
             """,
             conn,
         ).iloc[0].to_dict()
@@ -114,15 +159,22 @@ def run_reconciliation(processed_dir: Path = PROCESSED_DIR, db_path: Path = DB_P
             conn,
         ).iloc[0].to_dict()
 
-        # Verify SQLite window query results match Python summaries within floating rounding
         checks = {
+            "stg_rows_eq_fact_oi_rows": (int(stg_recon["stg_rows"]), int(stg_recon["fact_oi_rows"])),
+            "stg_orders_eq_fact_del_rows": (int(stg_recon["stg_distinct_orders"]), int(stg_recon["fact_del_rows"])),
+            "total_fk_orphans_zero": (0, int(sum(fk_orphans.values()))),
             "distinct_orders": (dq["distinct_orders"], int(sql_kpis["distinct_orders"])),
             "distinct_order_items": (dq["distinct_order_items"], int(sql_kpis["distinct_order_items"])),
             "delivery_grain_unique": (int(sql_kpis["delivery_rows"]), int(sql_kpis["delivery_distinct_orders"])),
             "total_sales": (dq["total_sales"], float(sql_kpis["total_sales"])),
             "total_profit": (dq["total_profit"], float(sql_kpis["total_profit"])),
+            "delivered_orders": (dq["delivered_orders"], int(sql_kpis["delivered_orders"])),
+            "canceled_orders": (dq["canceled_orders"], int(sql_kpis["canceled_orders"])),
+            "on_time_or_advance_orders": (dq["on_time_or_advance_orders"], int(sql_kpis["on_time_or_advance_orders"])),
             "late_orders": (dq["late_orders"], int(sql_kpis["late_orders"])),
             "late_delivery_rate_pct": (dq["late_delivery_rate_pct"], float(sql_kpis["late_delivery_rate_pct"])),
+            "cancellation_rate_pct": (dq["cancellation_rate_pct"], float(sql_kpis["cancellation_rate_pct"])),
+            "on_time_or_advance_share_pct": (dq["on_time_or_advance_share_pct"], float(sql_kpis["on_time_or_advance_share_pct"])),
             "sim_latest_rows": (sim["latest_snapshot_rows"], int(sql_inv["latest_rows"])),
             "sim_total_closing_stock": (sim["total_closing_stock_latest"], int(sql_inv["total_closing_stock"])),
             "sim_inventory_value_assumed": (sim["total_inventory_value_assumed_latest"], float(sql_inv["inventory_value_assumed"])),
@@ -143,6 +195,8 @@ def run_reconciliation(processed_dir: Path = PROCESSED_DIR, db_path: Path = DB_P
             "all_reconciled": len(mismatches) == 0,
             "checks_run": len(checks),
             "mismatches": mismatches,
+            "staging_reconciliation": {k: int(v) for k, v in stg_recon.items()},
+            "fk_orphans": {k: int(v) for k, v in fk_orphans.items()},
             "sql_kpis": sql_kpis,
             "sql_inventory_latest": sql_inv,
             "sql_purchase_orders": sql_po,

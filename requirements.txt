@@ -1,6 +1,6 @@
-# Core data & analysis
+# Core data, analysis & visualisation (lightweight default environment)
 pandas>=2.2.0
-numpy>=1.26.0
+numpy>=2.2.0
 matplotlib>=3.8.0
 seaborn>=0.13.0
 scipy>=1.11.0
@@ -9,8 +9,5 @@ scipy>=1.11.0
 jupyter>=1.0.0
 ipykernel>=6.25.0
 
-# Optional: MySQL 8.4 loader (src/load_to_mysql.py)
-# Install when connecting to a local MySQL server:
-# sqlalchemy>=2.0.0
-# pymysql>=1.1.0
-# python-dotenv>=1.0.0
+# Optional MySQL 8.4 loader dependencies live in requirements-mysql.txt:
+#   pip install -r requirements-mysql.txt

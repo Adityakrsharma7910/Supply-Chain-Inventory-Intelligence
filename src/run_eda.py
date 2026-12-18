@@ -124,29 +124,72 @@ def generate_eda_and_previews(
     top_prods_qty = oi.groupby("product_name", as_index=False)["order_item_quantity"].sum().sort_values("order_item_quantity", ascending=False).head(10)
 
     del_status = fact_del["delivery_status"].value_counts()
+    delivered_mask = fact_del["is_delivered"] == 1
     ship_late = (
         fact_del.groupby("shipping_mode", as_index=False)
         .agg(
             total_orders=("order_id", "nunique"),
+            delivered_orders=("is_delivered", "sum"),
+            canceled_orders=("is_canceled", "sum"),
             late_orders=("is_late", "sum"),
+            on_time_or_advance_orders=("is_on_time_or_advance", "sum"),
+        )
+    )
+    ship_avg_days = (
+        fact_del.loc[delivered_mask]
+        .groupby("shipping_mode", as_index=False)
+        .agg(
             avg_real_days=("days_for_shipping_real", "mean"),
             avg_sched_days=("days_for_shipment_scheduled", "mean"),
         )
     )
-    ship_late["late_pct"] = 100.0 * ship_late["late_orders"] / ship_late["total_orders"]
+    ship_late = ship_late.merge(ship_avg_days, on="shipping_mode", how="left")
+    ship_late["late_pct"] = np.where(
+        ship_late["delivered_orders"] > 0,
+        100.0 * ship_late["late_orders"] / ship_late["delivered_orders"],
+        0.0,
+    )
+    ship_late["cancellation_rate_pct"] = np.where(
+        ship_late["total_orders"] > 0,
+        100.0 * ship_late["canceled_orders"] / ship_late["total_orders"],
+        0.0,
+    )
+    ship_late["on_time_or_advance_pct"] = np.where(
+        ship_late["delivered_orders"] > 0,
+        100.0 * ship_late["on_time_or_advance_orders"] / ship_late["delivered_orders"],
+        0.0,
+    )
     ship_late = ship_late.sort_values("late_pct", ascending=False)
 
     reg_late = (
         fact_del.groupby("order_region", as_index=False)
-        .agg(total_orders=("order_id", "nunique"), late_orders=("is_late", "sum"))
+        .agg(
+            total_orders=("order_id", "nunique"),
+            delivered_orders=("is_delivered", "sum"),
+            canceled_orders=("is_canceled", "sum"),
+            late_orders=("is_late", "sum"),
+        )
     )
-    reg_late["late_pct"] = 100.0 * reg_late["late_orders"] / reg_late["total_orders"]
+    reg_late["late_pct"] = np.where(
+        reg_late["delivered_orders"] > 0,
+        100.0 * reg_late["late_orders"] / reg_late["delivered_orders"],
+        0.0,
+    )
+    reg_late["cancellation_rate_pct"] = np.where(
+        reg_late["total_orders"] > 0,
+        100.0 * reg_late["canceled_orders"] / reg_late["total_orders"],
+        0.0,
+    )
     reg_late = reg_late.sort_values("late_pct", ascending=False)
 
     fact_del["month_start"] = fact_del["order_date"].dt.to_period("M").dt.to_timestamp()
-    monthly_delay = fact_del.groupby("month_start", as_index=False).agg(
-        avg_delay=("shipping_delay_days", "mean"),
-        late_pct=("is_late", lambda s: 100.0 * s.mean()),
+    monthly_delay = (
+        fact_del.loc[delivered_mask]
+        .groupby("month_start", as_index=False)
+        .agg(
+            avg_delay=("shipping_delay_days", "mean"),
+            late_pct=("is_late", lambda s: 100.0 * s.mean()),
+        )
     )
 
     # ------------------------------------------------------------------
@@ -387,7 +430,7 @@ def generate_eda_and_previews(
     fig.text(0.04, 0.945, "PAGE 2 — INVENTORY INTELLIGENCE", fontsize=15, fontweight="bold", color=NAVY)
     fig.text(0.04, 0.916, f"Latest Snapshot: {sim_sum['latest_snapshot_date']}  |  Simulation Window: {sim_sum['sim_date_min']} to {sim_sum['sim_date_max']}  |  Seed: {sim_sum['random_seed']}",
              fontsize=9.5, color=SLATE)
-    fig.text(0.97, 0.942, "SIMULATED INVENTORY", fontsize=9, fontweight="bold", color="white", ha="right",
+    fig.text(0.97, 0.942, "SIMULATED DEMO DATA", fontsize=9, fontweight="bold", color="white", ha="right",
              bbox=dict(boxstyle="round,pad=0.38", facecolor=RED, edgecolor="none"))
 
     _draw_kpi_card(fig.add_subplot(gs[0, 0]), "AVAILABLE STOCK (SIM)", f"{sim_sum['total_closing_stock_latest']:,}", "Closing units (latest)", NAVY)
@@ -504,7 +547,7 @@ def generate_eda_and_previews(
                            left=0.13, right=0.97, top=0.89, bottom=0.07)
     fig.text(0.04, 0.945, "PAGE 4 — SUPPLIER PERFORMANCE", fontsize=15, fontweight="bold", color=NAVY)
     fig.text(0.04, 0.916, "Synthetic supplier IDs & simulated purchase orders only — NOT real vendor performance", fontsize=9.5, color=SLATE)
-    fig.text(0.97, 0.942, "SIMULATED SUPPLIERS", fontsize=9, fontweight="bold", color="white", ha="right",
+    fig.text(0.97, 0.942, "SIMULATED DEMO DATA", fontsize=9, fontweight="bold", color="white", ha="right",
              bbox=dict(boxstyle="round,pad=0.38", facecolor=RED, edgecolor="none"))
 
     _draw_kpi_card(fig.add_subplot(gs[0, 0]), "SYNTHETIC SUPPLIERS", f"{sim_sum['synthetic_suppliers']}", "Generated IDs (SUP-*)", NAVY)
@@ -540,48 +583,48 @@ def generate_eda_and_previews(
     fig.savefig(screenshots_dir / "04_supplier_performance_simulated.png", dpi=140)
     plt.close(fig)
 
-    # Page 5: Delivery & Logistics
+    # Page 5: Delivery Performance (excludes cancelled orders from delivered denominator!)
     fig = plt.figure(figsize=(14.5, 8.2), facecolor=LIGHT_BG)
-    gs = gridspec.GridSpec(3, 4, figure=fig, height_ratios=[0.65, 1.85, 1.75], hspace=0.45, wspace=0.35,
+    gs = gridspec.GridSpec(3, 5, figure=fig, height_ratios=[0.65, 1.85, 1.75], hspace=0.48, wspace=0.42,
                            left=0.06, right=0.97, top=0.89, bottom=0.07)
-    fig.text(0.06, 0.945, "PAGE 5 — DELIVERY & LOGISTICS", fontsize=15, fontweight="bold", color=NAVY)
-    fig.text(0.06, 0.916, f"Validated one-row-per-order grain (fact_delivery = {len(fact_del):,} distinct orders)", fontsize=9.5, color=SLATE)
+    fig.text(0.06, 0.945, "PAGE 5 — DELIVERY PERFORMANCE", fontsize=15, fontweight="bold", color=NAVY)
+    fig.text(0.06, 0.916, f"Order grain (fact_delivery = {len(fact_del):,} total | {dq['delivered_orders']:,} delivered | {dq['canceled_orders']:,} canceled)", fontsize=9.5, color=SLATE)
     fig.text(0.97, 0.942, src_badge, fontsize=8.5, fontweight="bold", color="white", ha="right",
              bbox=dict(boxstyle="round,pad=0.35", facecolor=NAVY, edgecolor="none"))
 
-    on_time_pct = 100.0 - dq["late_delivery_rate_pct"]
-    avg_real_ship = float(fact_del["days_for_shipping_real"].mean())
-    _draw_kpi_card(fig.add_subplot(gs[0, 0]), "DISTINCT ORDERS", f"{dq['distinct_orders']:,}", "Order-level denominator", NAVY)
-    _draw_kpi_card(fig.add_subplot(gs[0, 1]), "LATE ORDERS", f"{dq['late_orders']:,}", f"{dq['late_delivery_rate_pct']:.1f}% of orders", RED)
-    _draw_kpi_card(fig.add_subplot(gs[0, 2]), "NOT-LATE SHARE", f"{on_time_pct:.1f}%", "Advance / On-time / Canceled", GREEN)
-    _draw_kpi_card(fig.add_subplot(gs[0, 3]), "AVG ACTUAL SHIPPING", f"{avg_real_ship:.2f} d", "Real shipping duration", BLUE)
+    avg_real_ship = float(fact_del.loc[delivered_mask, "days_for_shipping_real"].mean())
+    _draw_kpi_card(fig.add_subplot(gs[0, 0]), "DELIVERED ORDERS", f"{dq['delivered_orders']:,}", "Excludes canceled", NAVY)
+    _draw_kpi_card(fig.add_subplot(gs[0, 1]), "LATE ORDERS", f"{dq['late_orders']:,}", f"{dq['late_delivery_rate_pct']:.1f}% of delivered", RED)
+    _draw_kpi_card(fig.add_subplot(gs[0, 2]), "ON-TIME / ADVANCE", f"{dq['on_time_or_advance_share_pct']:.1f}%", f"{dq['on_time_or_advance_orders']:,} of delivered", GREEN)
+    _draw_kpi_card(fig.add_subplot(gs[0, 3]), "CANCELLATION RATE", f"{dq['cancellation_rate_pct']:.1f}%", f"{dq['canceled_orders']:,} of total orders", AMBER)
+    _draw_kpi_card(fig.add_subplot(gs[0, 4]), "AVG ACTUAL SHIPPING", f"{avg_real_ship:.2f} d", "Delivered orders only", BLUE)
 
-    ax1 = fig.add_subplot(gs[1, :2])
+    ax1 = fig.add_subplot(gs[1, :3])
     ax1.bar(ship_late["shipping_mode"], ship_late["late_pct"], color=[RED if p >= 60 else (AMBER if p >= 45 else TEAL) for p in ship_late["late_pct"]])
-    ax1.set_title("Late Delivery Rate by Shipping Mode (%)")
+    ax1.set_title("Late Delivery Rate by Shipping Mode (% of Delivered Orders)")
     ax1.set_ylim(0, 105)
     for idx, p in enumerate(ship_late["late_pct"]):
         ax1.text(idx, p + 2, f"{p:.1f}%", ha="center", fontweight="bold", fontsize=8.5, color=NAVY)
     ax1.grid(True, axis="y", linestyle="--", alpha=0.5)
 
-    ax2 = fig.add_subplot(gs[1, 2:])
+    ax2 = fig.add_subplot(gs[1, 3:])
     ax2.barh(reg_late["order_region"], reg_late["late_pct"], color=AMBER)
-    ax2.set_title("Late Delivery Rate by Region (%)")
+    ax2.set_title("Late Delivery Rate by Region (% of Delivered)")
     ax2.grid(True, axis="x", linestyle="--", alpha=0.5)
 
-    ax3 = fig.add_subplot(gs[2, :2])
+    ax3 = fig.add_subplot(gs[2, :3])
     ax3.plot(monthly_delay["month_start"], monthly_delay["avg_delay"], marker="o", markersize=3.5, color=RED)
     ax3.axhline(0, color=SLATE, linestyle="--", linewidth=0.9)
-    ax3.set_title("Monthly Average Shipping Delay (Days)")
+    ax3.set_title("Monthly Average Shipping Delay (Delivered Orders, Days)")
     ax3.grid(True, axis="y", linestyle="--", alpha=0.5)
 
-    ax4 = fig.add_subplot(gs[2, 2:])
+    ax4 = fig.add_subplot(gs[2, 3:])
     x = np.arange(len(ship_late))
     ax4.bar(x - 0.18, ship_late["avg_real_days"], width=0.35, color=RED, label="Actual Days")
     ax4.bar(x + 0.18, ship_late["avg_sched_days"], width=0.35, color=BLUE, label="Scheduled Days")
     ax4.set_xticks(x)
     ax4.set_xticklabels(ship_late["shipping_mode"], rotation=12)
-    ax4.set_title("Actual vs Scheduled Duration by Mode")
+    ax4.set_title("Actual vs Scheduled Duration (Delivered)")
     ax4.legend(fontsize=8)
     ax4.grid(True, axis="y", linestyle="--", alpha=0.5)
 
@@ -601,8 +644,13 @@ def generate_eda_and_previews(
         "profit_margin_pct": dq["profit_margin_pct"],
         "total_discounts": round(total_disc, 2),
         "discount_profit_corr": round(corr, 3),
+        "delivered_orders": dq["delivered_orders"],
+        "canceled_orders": dq["canceled_orders"],
+        "on_time_or_advance_orders": dq["on_time_or_advance_orders"],
         "late_orders": dq["late_orders"],
         "late_delivery_rate_pct": dq["late_delivery_rate_pct"],
+        "cancellation_rate_pct": dq["cancellation_rate_pct"],
+        "on_time_or_advance_share_pct": dq["on_time_or_advance_share_pct"],
         "avg_actual_shipping_days": round(avg_real_ship, 2),
         "top_category": cat_perf.iloc[-1].to_dict(),
         "top_region_by_profit": reg_perf.iloc[-1].to_dict(),

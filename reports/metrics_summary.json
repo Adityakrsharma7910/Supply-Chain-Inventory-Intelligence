@@ -10,9 +10,14 @@
   "profit_margin_pct": 15.11,
   "total_discounts": 116569.83,
   "discount_profit_corr": -0.44,
+  "delivered_orders": 2343,
+  "canceled_orders": 57,
+  "on_time_or_advance_orders": 1054,
   "late_orders": 1289,
-  "late_delivery_rate_pct": 53.71,
-  "avg_actual_shipping_days": 3.61,
+  "late_delivery_rate_pct": 55.01,
+  "cancellation_rate_pct": 2.38,
+  "on_time_or_advance_share_pct": 44.99,
+  "avg_actual_shipping_days": 3.63,
   "top_category": {
     "category_name": "Camping & Hiking",
     "sales": 261675.79,
@@ -32,84 +37,128 @@
     {
       "shipping_mode": "First Class",
       "total_orders": 412,
+      "delivered_orders": 400,
+      "canceled_orders": 12,
       "late_orders": 358,
-      "avg_real_days": 2.41,
+      "on_time_or_advance_orders": 42,
+      "avg_real_days": 2.44,
       "avg_sched_days": 1.0,
-      "late_pct": 86.89
+      "late_pct": 89.5,
+      "cancellation_rate_pct": 2.91,
+      "on_time_or_advance_pct": 10.5
     },
     {
       "shipping_mode": "Second Class",
       "total_orders": 505,
+      "delivered_orders": 494,
+      "canceled_orders": 11,
       "late_orders": 357,
-      "avg_real_days": 3.36,
+      "on_time_or_advance_orders": 137,
+      "avg_real_days": 3.39,
       "avg_sched_days": 2.0,
-      "late_pct": 70.69
+      "late_pct": 72.27,
+      "cancellation_rate_pct": 2.18,
+      "on_time_or_advance_pct": 27.73
     },
     {
       "shipping_mode": "Same Day",
       "total_orders": 118,
+      "delivered_orders": 116,
+      "canceled_orders": 2,
       "late_orders": 46,
+      "on_time_or_advance_orders": 70,
       "avg_real_days": 0.51,
       "avg_sched_days": 0.0,
-      "late_pct": 38.98
+      "late_pct": 39.66,
+      "cancellation_rate_pct": 1.69,
+      "on_time_or_advance_pct": 60.34
     },
     {
       "shipping_mode": "Standard Class",
       "total_orders": 1365,
+      "delivered_orders": 1333,
+      "canceled_orders": 32,
       "late_orders": 528,
-      "avg_real_days": 4.34,
+      "on_time_or_advance_orders": 805,
+      "avg_real_days": 4.35,
       "avg_sched_days": 4.0,
-      "late_pct": 38.68
+      "late_pct": 39.61,
+      "cancellation_rate_pct": 2.34,
+      "on_time_or_advance_pct": 60.39
     }
   ],
   "region_late_breakdown": [
     {
-      "order_region": "Southeast Asia",
-      "total_orders": 262,
-      "late_orders": 155,
-      "late_pct": 59.16
-    },
-    {
       "order_region": "Central America",
       "total_orders": 327,
+      "delivered_orders": 315,
+      "canceled_orders": 12,
       "late_orders": 190,
-      "late_pct": 58.1
+      "late_pct": 60.32,
+      "cancellation_rate_pct": 3.67
     },
     {
-      "order_region": "Southern Europe",
-      "total_orders": 314,
-      "late_orders": 173,
-      "late_pct": 55.1
+      "order_region": "Southeast Asia",
+      "total_orders": 262,
+      "delivered_orders": 257,
+      "canceled_orders": 5,
+      "late_orders": 155,
+      "late_pct": 60.31,
+      "cancellation_rate_pct": 1.91
     },
     {
       "order_region": "East of USA",
       "total_orders": 229,
+      "delivered_orders": 218,
+      "canceled_orders": 11,
       "late_orders": 123,
-      "late_pct": 53.71
+      "late_pct": 56.42,
+      "cancellation_rate_pct": 4.8
+    },
+    {
+      "order_region": "Southern Europe",
+      "total_orders": 314,
+      "delivered_orders": 309,
+      "canceled_orders": 5,
+      "late_orders": 173,
+      "late_pct": 55.99,
+      "cancellation_rate_pct": 1.59
     },
     {
       "order_region": "Western Europe",
       "total_orders": 359,
+      "delivered_orders": 350,
+      "canceled_orders": 9,
       "late_orders": 190,
-      "late_pct": 52.92
+      "late_pct": 54.29,
+      "cancellation_rate_pct": 2.51
     },
     {
       "order_region": "North Africa",
       "total_orders": 186,
+      "delivered_orders": 184,
+      "canceled_orders": 2,
       "late_orders": 98,
-      "late_pct": 52.69
+      "late_pct": 53.26,
+      "cancellation_rate_pct": 1.08
     },
     {
       "order_region": "South America",
       "total_orders": 297,
+      "delivered_orders": 292,
+      "canceled_orders": 5,
       "late_orders": 152,
-      "late_pct": 51.18
+      "late_pct": 52.05,
+      "cancellation_rate_pct": 1.68
     },
     {
       "order_region": "West of USA",
       "total_orders": 426,
+      "delivered_orders": 418,
+      "canceled_orders": 8,
       "late_orders": 208,
-      "late_pct": 48.83
+      "late_pct": 49.76,
+      "cancellation_rate_pct": 1.88
     }
   ],
   "top_product_by_revenue": {

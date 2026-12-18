@@ -37,7 +37,14 @@ def main() -> None:
 
     print("[2/5] Cleaning data & exporting star-schema CSVs...")
     dq = clean_dataset()
-    print(f"      Rows: {dq['rows_before_cleaning']:,} -> {dq['rows_after_cleaning']:,} | Distinct orders: {dq['distinct_orders']:,} | Late rate: {dq['late_delivery_rate_pct']}%")
+    source_tag = "SYNTHETIC DEMO" if dq["is_demo_data"] else "REAL DATACO"
+    print(
+        f"      Source: {source_tag} ({dq['source_filename']}) | Rows: {dq['rows_before_cleaning']:,} -> {dq['rows_after_cleaning']:,}"
+    )
+    print(
+        f"      Orders: {dq['distinct_orders']:,} total ({dq['delivered_orders']:,} delivered, {dq['canceled_orders']:,} canceled) | "
+        f"Late rate (of delivered): {dq['late_delivery_rate_pct']}% | Cancellation rate: {dq['cancellation_rate_pct']}%"
+    )
 
     print("[3/5] Running reproducible inventory & procurement simulation...")
     sim = run_inventory_simulation()
