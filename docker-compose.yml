@@ -1,0 +1,35 @@
+# Local MySQL 8.4 environment for testing sql/01..06_*.sql and src/load_to_mysql.py
+# Usage:
+#   1. Copy .env.example to .env and set MYSQL_USER / MYSQL_PASSWORD / MYSQL_ROOT_PASSWORD
+#   2. docker compose up -d
+#   3. Wait until healthy: docker compose ps
+#   4. Load data: python src/load_to_mysql.py
+#   5. Verify DQ: docker compose exec -T mysql mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE" < sql/02_data_quality.sql
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: supply-chain-mysql
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev_only}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-supply_chain_intelligence}
+      MYSQL_USER: ${MYSQL_USER:-supply_chain_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_me_local}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+
+volumes:
+  mysql_data:
+    name: supply_chain_mysql_data

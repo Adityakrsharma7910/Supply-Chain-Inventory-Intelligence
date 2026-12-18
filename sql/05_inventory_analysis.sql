@@ -45,7 +45,7 @@ ORDER BY warehouse_id, days_of_cover ASC;
 SELECT
     COUNT(*)                                                                  AS pw_below_rop,
     COUNT(DISTINCT CASE WHEN closing_stock <= reorder_point THEN product_id END) AS distinct_products_below_rop,
-    ROUND(SUM(inventory_value_assumed), 2)                                    AS total_inv_value_assumed
+    ROUND(SUM(inventory_value_assumed), 2)                                    AS below_rop_inv_value_assumed
 FROM vw_sim_inventory_latest
 WHERE closing_stock <= reorder_point;
 
