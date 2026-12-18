@@ -36,17 +36,46 @@ class TestPBIPAndTMDL(unittest.TestCase):
         report_data = json.loads(report_path.read_text(encoding="utf-8"))
         self.assertEqual(len(report_data["sections"]), 5)
         display_names = [s["displayName"] for s in report_data["sections"]]
-        self.assertTrue(any("[SIMULATED]" in d for d in display_names))
+        self.assertEqual(
+            display_names,
+            [
+                "Executive Overview [DEMO DATA]",
+                "Sales Analysis [DEMO DATA]",
+                "Delivery Performance [DEMO DATA]",
+                "Inventory Intelligence [SIMULATED]",
+                "Supplier & Procurement [SIMULATED]",
+            ],
+        )
+
+    def test_no_personal_machine_paths_in_powerbi_project(self):
+        for path in POWERBI_DIR.rglob("*"):
+            if path.is_file() and path.suffix in (".tmdl", ".pbip", ".pbism", ".pbir", ".json", ".dax", ".md"):
+                content = path.read_text(encoding="utf-8")
+                self.assertNotIn("C:\\Users\\", content, f"Hard-coded user path found in {path}")
+                self.assertNotIn("Lenovo", content, f"Personal machine username found in {path}")
 
     def test_tmdl_model_relationships_and_parameter(self):
         def_dir = POWERBI_DIR / "Supply_Chain_Dashboard.SemanticModel" / "definition"
         expr_text = (def_dir / "expressions.tmdl").read_text(encoding="utf-8")
         self.assertIn("expression DataFolderPath =", expr_text)
         self.assertIn("IsParameterQuery=true", expr_text)
+        self.assertIn("C:\\path\\to\\Supply-Chain-Inventory-Intelligence\\data\\processed", expr_text)
 
-        dim_date = (def_dir / "tables" / "DimDate.tmdl").read_text(encoding="utf-8")
+        # Every CSV-backed table partition must reference DataFolderPath
+        tables_dir = def_dir / "tables"
+        for tmdl_path in tables_dir.glob("*.tmdl"):
+            if tmdl_path.name == "_Measures.tmdl":
+                continue
+            self.assertIn(
+                "DataFolderPath &",
+                tmdl_path.read_text(encoding="utf-8"),
+                f"{tmdl_path.name} does not use DataFolderPath parameter",
+            )
+
+        dim_date = (tables_dir / "DimDate.tmdl").read_text(encoding="utf-8")
         self.assertIn("dataCategory: Time", dim_date)
         self.assertIn("isKey", dim_date)
+        self.assertIn("sortByColumn: month", dim_date)
 
         rels = (def_dir / "relationships.tmdl").read_text(encoding="utf-8")
         self.assertEqual(rels.count("relationship "), 14)
@@ -115,19 +144,23 @@ class TestPowerBIVerificationKit(unittest.TestCase):
             exp_csv = tmp / "expected.csv"
             act_csv = tmp / "actual.csv"
 
+            # Simulate DAX Studio export with bracketed column headers,
+            # extra unexpected row, invalid non-numeric value, and missing row.
             pd.DataFrame(
                 [
                     {"measure": "Total Revenue", "filter_context": "Overall", "expected_value": 1000.00},
                     {"measure": "Late Delivery Rate", "filter_context": "Overall", "expected_value": 0.5501},
                     {"measure": "Total Profit", "filter_context": "Overall", "expected_value": 200.00},
+                    {"measure": "Cancellation Rate", "filter_context": "Overall", "expected_value": 0.0238},
                 ]
             ).to_csv(exp_csv, index=False)
 
-            # Simulate DAX Studio export with bracketed column headers
             pd.DataFrame(
                 [
                     {"[measure]": "Total Revenue", "[filter_context]": "Overall", "[actual_value]": 1000.005},
                     {"[measure]": "Late Delivery Rate", "[filter_context]": "Overall", "[actual_value]": 0.5371},
+                    {"[measure]": "Cancellation Rate", "[filter_context]": "Overall", "[actual_value]": "not_a_number"},
+                    {"[measure]": "Unexpected Measure", "[filter_context]": "Overall", "[actual_value]": 42.0},
                 ]
             ).to_csv(act_csv, index=False)
 
@@ -137,6 +170,43 @@ class TestPowerBIVerificationKit(unittest.TestCase):
             self.assertEqual(status_map["Total Revenue"], "PASS")
             self.assertEqual(status_map["Late Delivery Rate"], "FAIL")
             self.assertEqual(status_map["Total Profit"], "MISSING")
+            self.assertEqual(status_map["Cancellation Rate"], "INVALID")
+            self.assertEqual(status_map["Unexpected Measure"], "EXTRA")
+
+    def test_compare_powerbi_results_rejects_duplicates_and_exits_nonzero(self):
+        import subprocess
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            exp_csv = tmp / "expected.csv"
+            act_csv = tmp / "actual.csv"
+
+            pd.DataFrame(
+                [{"measure": "Total Revenue", "filter_context": "Overall", "expected_value": 100.0}]
+            ).to_csv(exp_csv, index=False)
+            pd.DataFrame(
+                [
+                    {"measure": "Total Revenue", "filter_context": "Overall", "actual_value": 100.0},
+                    {"measure": "Total Revenue", "filter_context": "Overall", "actual_value": 100.0},
+                ]
+            ).to_csv(act_csv, index=False)
+
+            with self.assertRaises(ValueError):
+                compare_kpis(exp_csv, act_csv)
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(PROJECT_ROOT / "src" / "compare_powerbi_results.py"),
+                    "--expected",
+                    str(exp_csv),
+                    "--actual",
+                    str(act_csv),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc.returncode, 0)
 
 
 if __name__ == "__main__":

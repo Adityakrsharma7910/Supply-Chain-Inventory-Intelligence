@@ -161,7 +161,7 @@ python -m unittest tests/test_mysql_integration.py -v
 | Below ROP on latest snapshot | `30` product×warehouse pairs (`18` distinct SKUs, `5` critical) | **SIMULATED** |
 | Simulated POs / late receipt rate | `770` POs (`737` received) / `27.14%` late | **SIMULATED** |
 | Python ↔ SQLite reconciliation | **24 / 24 checks passed** (`0` FK orphans, staging reconciled) | QA Validation |
-| Local unit tests (`unittest`) | **25 passed, 2 skipped** *(live MySQL tests auto-skipped locally; run in CI)* | QA Validation |
+| Local unit tests (`unittest`) | **27 passed, 2 skipped** *(live MySQL tests auto-skipped locally; run in CI)* | QA Validation |
 
 ---
 

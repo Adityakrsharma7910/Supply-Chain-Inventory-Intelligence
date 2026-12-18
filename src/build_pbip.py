@@ -38,7 +38,10 @@ POWERBI_DIR = PROJECT_ROOT / "powerbi"
 DAX_PATH = POWERBI_DIR / "dax_measures.dax"
 
 REPORT_NAME = "Supply_Chain_Dashboard"
-DEFAULT_DATA_FOLDER = str(PROCESSED_DIR.resolve())
+# Portable placeholder — never commit a personal/machine-specific local path.
+# Configure your actual path in Power BI Desktop via:
+#   Home -> Transform data -> Edit parameters -> DataFolderPath
+DEFAULT_DATA_FOLDER = r"C:\path\to\Supply-Chain-Inventory-Intelligence\data\processed"
 
 # Table definitions: (tmdl_table_name, csv_filename, hidden_columns, date_columns, key_column)
 TABLE_SPECS: List[Tuple[str, str, List[str], List[str], str | None]] = [
@@ -232,6 +235,8 @@ def _build_table_tmdl(
         lines.append(f"\t\tlineageTag: {_stable_uuid(f'col.{table_name}.{col}')}")
         lines.append(f"\t\tsummarizeBy: {summ}")
         lines.append(f"\t\tsourceColumn: {col}")
+        if table_name == "DimDate" and col == "month_name":
+            lines.append("\t\tsortByColumn: month")
         if tmdl_type == "dateTime":
             lines.append("\t\tformatString: yyyy-mm-dd")
         lines.append("")

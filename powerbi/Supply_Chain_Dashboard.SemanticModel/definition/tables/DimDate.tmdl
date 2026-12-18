@@ -46,6 +46,7 @@ table DimDate
 		lineageTag: 0776fd65-d8af-5815-ab47-6b5b200dfbcb
 		summarizeBy: none
 		sourceColumn: month_name
+		sortByColumn: month
 
 	column year_month
 		dataType: string

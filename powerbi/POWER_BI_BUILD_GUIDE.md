@@ -19,11 +19,12 @@ python src/export_expected_kpis.py
 
 ## Step 3 — Set the `DataFolderPath` Parameter & Refresh
 1. Go to **Home → Transform data → Edit parameters**.
-2. Set **`DataFolderPath`** to the full path of your local `data/processed` folder (without a trailing backslash), e.g.:  
-   `C:\Users\Lenovo\.gemini\antigravity\scratch\Supply-Chain-Inventory-Intelligence\data\processed`
+2. Set **`DataFolderPath`** to the full path of your local `data/processed` folder (without a trailing backslash). The committed default is the portable placeholder:  
+   `C:\path\to\Supply-Chain-Inventory-Intelligence\data\processed`  
+   *(Never commit your personal local machine path back into `expressions.tmdl`.)*
 3. Click **OK**, then click **Refresh**.
 4. Confirm all 11 tables load cleanly and row counts match `data/processed/data_quality_summary.json` and `simulation_summary.json`.
-5. Open **Model View** and confirm all **14** relationships are active, `1:*`, and single-direction, and `DimDate` is marked as a **Date Table** on `date`.
+5. Open **Model View** and confirm all **14** relationships are active, `1:*`, and single-direction, and `DimDate` is marked as a **Date Table** on `date` (*Table tools → Mark as date table → date* if Power BI Desktop prompts you; `DimDate[month_name]` is already configured to sort by `month`).
 
 ## Step 4 — Build the Visuals on Each of the 5 Pre-Named Pages
 

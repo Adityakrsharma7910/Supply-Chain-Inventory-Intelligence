@@ -1,5 +1,13 @@
 """Compare Power BI exported KPI results against Python expected_kpis.csv.
 
+Validations performed:
+  - Required columns present in both files (handles bracketed DAX Studio headers).
+  - Duplicate (measure, filter_context) pairs rejected with non-zero exit code.
+  - Missing actual KPI rows flagged as MISSING.
+  - Unexpected extra actual KPI rows flagged as EXTRA.
+  - Non-numeric or non-finite values (NaN, inf, text) flagged as INVALID.
+  - Absolute difference compared against tolerance (default 0.01): PASS / FAIL.
+
 Usage:
     python src/compare_powerbi_results.py \
         --expected powerbi/verification/expected_kpis.csv \
@@ -14,6 +22,7 @@ import sys
 from pathlib import Path
 from typing import Tuple
 
+import numpy as np
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +37,14 @@ def _normalise_columns(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def _validate_no_duplicates(df: pd.DataFrame, label: str) -> pd.DataFrame:
+    """Return DataFrame of duplicate (measure, filter_context) pairs, if any."""
+    dups = df[df.duplicated(subset=["measure", "filter_context"], keep=False)].copy()
+    if not dups.empty:
+        dups["_source"] = label
+    return dups
+
+
 def compare_kpis(
     expected_path: Path = DEFAULT_EXPECTED,
     actual_path: Path = DEFAULT_ACTUAL,
@@ -39,29 +56,60 @@ def compare_kpis(
     for col in ("measure", "filter_context", "expected_value"):
         if col not in exp_df.columns:
             raise ValueError(f"Expected CSV missing required column '{col}'.")
-    if "actual_value" not in act_df.columns:
-        raise ValueError("Actual CSV missing required column 'actual_value'.")
-    for col in ("measure", "filter_context"):
+    for col in ("measure", "filter_context", "actual_value"):
         if col not in act_df.columns:
             raise ValueError(f"Actual CSV missing required column '{col}'.")
 
-    merged = exp_df.merge(
+    # Strip whitespace around join keys for reliable comparison
+    for df in (exp_df, act_df):
+        df["measure"] = df["measure"].astype(str).str.strip()
+        df["filter_context"] = df["filter_context"].astype(str).str.strip()
+
+    exp_dups = _validate_no_duplicates(exp_df, "expected")
+    act_dups = _validate_no_duplicates(act_df, "actual")
+    if not exp_dups.empty or not act_dups.empty:
+        parts = []
+        if not exp_dups.empty:
+            pairs = sorted(set(zip(exp_dups["measure"], exp_dups["filter_context"])))
+            parts.append(f"expected duplicates: {pairs}")
+        if not act_dups.empty:
+            pairs = sorted(set(zip(act_dups["measure"], act_dups["filter_context"])))
+            parts.append(f"actual duplicates: {pairs}")
+        raise ValueError("Duplicate (measure, filter_context) pair(s) detected: " + "; ".join(parts))
+
+    # Outer merge detects BOTH missing expected rows AND unexpected extra actual rows!
+    merged = exp_df[["measure", "filter_context", "expected_value"]].merge(
         act_df[["measure", "filter_context", "actual_value"]],
         on=["measure", "filter_context"],
-        how="left",
+        how="outer",
+        indicator=True,
     )
-    merged["expected_value"] = pd.to_numeric(merged["expected_value"], errors="coerce")
-    merged["actual_value"] = pd.to_numeric(merged["actual_value"], errors="coerce")
-    merged["abs_diff"] = (merged["actual_value"] - merged["expected_value"]).abs()
+
+    exp_num = pd.to_numeric(merged["expected_value"], errors="coerce")
+    act_num = pd.to_numeric(merged["actual_value"], errors="coerce")
+    merged["expected_value_num"] = exp_num
+    merged["actual_value_num"] = act_num
+    merged["abs_diff"] = (act_num - exp_num).abs()
 
     def _status(row) -> str:
-        if pd.isna(row["actual_value"]):
+        side = row["_merge"]
+        if side == "right_only":
+            return "EXTRA"
+        if side == "left_only":
             return "MISSING"
+        ev = row["expected_value_num"]
+        av = row["actual_value_num"]
+        if pd.isna(ev) or not np.isfinite(ev) or pd.isna(av) or not np.isfinite(av):
+            return "INVALID"
         return "PASS" if row["abs_diff"] <= tolerance else "FAIL"
 
     merged["status"] = merged.apply(_status, axis=1)
-    all_passed = bool((merged["status"] == "PASS").all())
-    return merged, all_passed
+    out = merged[
+        ["measure", "filter_context", "expected_value_num", "actual_value_num", "abs_diff", "status"]
+    ].rename(columns={"expected_value_num": "expected_value", "actual_value_num": "actual_value"})
+
+    all_passed = bool((out["status"] == "PASS").all()) and not out.empty
+    return out, all_passed
 
 
 def main() -> int:
@@ -71,6 +119,9 @@ def main() -> int:
     parser.add_argument("--tolerance", type=float, default=0.01)
     args = parser.parse_args()
 
+    if not args.expected.exists():
+        print(f"[ERROR] Expected KPI CSV not found: {args.expected}")
+        return 2
     if not args.actual.exists():
         print(
             f"[ERROR] Actual export not found: {args.actual}\n"
@@ -79,19 +130,27 @@ def main() -> int:
         )
         return 2
 
-    results, all_passed = compare_kpis(args.expected, args.actual, tolerance=args.tolerance)
+    try:
+        results, all_passed = compare_kpis(args.expected, args.actual, tolerance=args.tolerance)
+    except Exception as exc:
+        print(f"[ERROR] Validation failed: {exc}")
+        return 2
+
     for _, r in results.iterrows():
         diff_str = f"{r['abs_diff']:.6f}" if pd.notna(r["abs_diff"]) else "N/A"
-        act_str = f"{r['actual_value']:.4f}" if pd.notna(r["actual_value"]) else "MISSING"
+        exp_str = f"{r['expected_value']:.4f}" if pd.notna(r["expected_value"]) else "N/A"
+        act_str = f"{r['actual_value']:.4f}" if pd.notna(r["actual_value"]) else "N/A"
         print(
             f"[{r['status']:7s}] {r['measure']} | {r['filter_context']} | "
-            f"expected={r['expected_value']:.4f} | actual={act_str} | diff={diff_str}"
+            f"expected={exp_str} | actual={act_str} | diff={diff_str}"
         )
 
-    passed = int((results["status"] == "PASS").sum())
-    failed = int((results["status"] == "FAIL").sum())
-    missing = int((results["status"] == "MISSING").sum())
-    print(f"\nSummary: {passed} PASS, {failed} FAIL, {missing} MISSING (tolerance={args.tolerance})")
+    counts = results["status"].value_counts().to_dict()
+    print(
+        f"\nSummary: {counts.get('PASS', 0)} PASS, {counts.get('FAIL', 0)} FAIL, "
+        f"{counts.get('MISSING', 0)} MISSING, {counts.get('EXTRA', 0)} EXTRA, "
+        f"{counts.get('INVALID', 0)} INVALID (tolerance={args.tolerance})"
+    )
     return 0 if all_passed else 1
 
 

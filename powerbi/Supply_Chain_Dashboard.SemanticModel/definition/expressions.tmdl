@@ -1,4 +1,4 @@
-expression DataFolderPath = "C:\Users\Lenovo\.gemini\antigravity\scratch\Supply-Chain-Inventory-Intelligence\data\processed" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+expression DataFolderPath = "C:\path\to\Supply-Chain-Inventory-Intelligence\data\processed" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
 	lineageTag: 84020a8f-5b2b-52f7-8a7c-5b32fd6ec4ec
 
 	annotation PBI_NavigationStepName = Navigation

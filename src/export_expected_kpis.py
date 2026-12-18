@@ -3,6 +3,12 @@
 Writes: powerbi/verification/expected_kpis.csv
 Columns: measure, filter_context, expected_value
 
+Validations performed before computing KPIs:
+  - Required columns exist in every processed CSV.
+  - Primary / business keys are non-null and unique.
+  - sim_inventory_latest_snapshot contains strictly ONE snapshot date
+    (prevents accidentally summing inventory across historical dates).
+
 Notes:
   - Ratios (Profit Margin, Late Delivery Rate, Cancellation Rate, On-Time or
     Advance Share, [SIM] Supplier On-Time Rate, [SIM] Late Receipt Rate) are
@@ -14,13 +20,28 @@ Notes:
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Sequence
 
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PROCESSED_DIR = PROJECT_ROOT / "data" / "processed"
 OUT_CSV = PROJECT_ROOT / "powerbi" / "verification" / "expected_kpis.csv"
+
+
+def _require_columns(df: pd.DataFrame, table_name: str, required: Sequence[str]) -> None:
+    missing = [c for c in required if c not in df.columns]
+    if missing:
+        raise ValueError(f"{table_name} is missing required column(s): {missing}")
+
+
+def _require_unique_key(df: pd.DataFrame, table_name: str, keys: Sequence[str]) -> None:
+    null_rows = int(df[list(keys)].isna().any(axis=1).sum())
+    if null_rows > 0:
+        raise ValueError(f"{table_name} has {null_rows} row(s) with NULL key(s) in {list(keys)}")
+    dup_rows = int(df.duplicated(subset=list(keys)).sum())
+    if dup_rows > 0:
+        raise ValueError(f"{table_name} has {dup_rows} duplicate key row(s) on {list(keys)}")
 
 
 def compute_expected_kpis(processed_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
@@ -31,6 +52,32 @@ def compute_expected_kpis(processed_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
     sim_latest = pd.read_csv(processed_dir / "sim_inventory_latest_snapshot.csv")
     sim_po = pd.read_csv(processed_dir / "sim_purchase_orders.csv")
     sim_sup = pd.read_csv(processed_dir / "sim_suppliers.csv")
+
+    # Validate required columns before calculations
+    _require_columns(fact_oi, "fact_order_items.csv", ["order_item_id", "order_id", "product_id", "order_date_only", "order_region", "sales", "profit", "order_item_discount"])
+    _require_columns(fact_del, "fact_delivery.csv", ["order_id", "order_date", "order_region", "shipping_mode", "is_delivered", "is_canceled", "is_late", "is_on_time_or_advance"])
+    _require_columns(dim_prod, "dim_product.csv", ["product_id", "category_name"])
+    _require_columns(dim_date, "dim_date.csv", ["date", "year_month"])
+    _require_columns(sim_latest, "sim_inventory_latest_snapshot.csv", ["date", "product_id", "warehouse_id", "closing_stock", "reorder_point", "unit_cost_assumption"])
+    _require_columns(sim_po, "sim_purchase_orders.csv", ["po_id", "status", "is_late_receipt", "purchase_value_assumed"])
+    _require_columns(sim_sup, "sim_suppliers.csv", ["supplier_id", "assumed_lead_time_days"])
+
+    # Validate keys & uniqueness (prevents fan-out or double-counted stock!)
+    _require_unique_key(fact_oi, "fact_order_items.csv", ["order_item_id"])
+    _require_unique_key(fact_del, "fact_delivery.csv", ["order_id"])
+    _require_unique_key(dim_prod, "dim_product.csv", ["product_id"])
+    _require_unique_key(dim_date, "dim_date.csv", ["date"])
+    _require_unique_key(sim_latest, "sim_inventory_latest_snapshot.csv", ["product_id", "warehouse_id"])
+    _require_unique_key(sim_po, "sim_purchase_orders.csv", ["po_id"])
+    _require_unique_key(sim_sup, "sim_suppliers.csv", ["supplier_id"])
+
+    # Guarantee latest snapshot really contains a SINGLE snapshot date
+    unique_snap_dates = sim_latest["date"].dropna().unique()
+    if len(unique_snap_dates) != 1:
+        raise ValueError(
+            f"sim_inventory_latest_snapshot.csv must contain exactly 1 snapshot date; "
+            f"found {len(unique_snap_dates)}: {unique_snap_dates}"
+        )
 
     oi = fact_oi.merge(dim_prod[["product_id", "category_name"]], on="product_id", how="left")
     oi = oi.merge(dim_date[["date", "year_month"]], left_on="order_date_only", right_on="date", how="left")
@@ -99,7 +146,7 @@ def compute_expected_kpis(processed_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
     add("[SIM] Avg Assumed Lead Time", "Overall", sim_sup["assumed_lead_time_days"].mean())
     add("[SIM] Total PO Value (Assumed Cost)", "Overall", sim_po["purchase_value_assumed"].sum())
 
-    # 4. Breakdown by Region (top 3 representative regions)
+    # 4. Breakdown by Region
     for region in ("West of USA", "Central America", "Southeast Asia"):
         oi_r = oi[oi["order_region"] == region]
         fd_r = fd[fd["order_region"] == region]
@@ -111,7 +158,7 @@ def compute_expected_kpis(processed_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
             l_cnt = int(fd_r["is_late"].sum())
             add("Late Delivery Rate", f"order_region={region}", l_cnt / d_cnt if d_cnt else 0.0)
 
-    # 5. Breakdown by Category (top 3 representative categories)
+    # 5. Breakdown by Category
     for cat in ("Camping & Hiking", "Cleats", "Fishing"):
         oi_c = oi[oi["category_name"] == cat]
         if not oi_c.empty:
@@ -120,7 +167,7 @@ def compute_expected_kpis(processed_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
             add("Total Revenue", f"category_name={cat}", s_c)
             add("Profit Margin", f"category_name={cat}", p_c / s_c if s_c else 0.0)
 
-    # 6. Breakdown by Shipping Mode (all 4 modes)
+    # 6. Breakdown by Shipping Mode
     for mode in ("First Class", "Second Class", "Same Day", "Standard Class"):
         fd_m = fd[fd["shipping_mode"] == mode]
         if not fd_m.empty:
@@ -131,7 +178,7 @@ def compute_expected_kpis(processed_dir: Path = PROCESSED_DIR) -> pd.DataFrame:
             add("Late Delivery Rate", f"shipping_mode={mode}", l_m / d_m if d_m else 0.0)
             add("Cancellation Rate", f"shipping_mode={mode}", c_m / t_m if t_m else 0.0)
 
-    # 7. Breakdown by Month (3 representative months)
+    # 7. Breakdown by Month
     for ym in ("2024-12", "2025-11", "2025-12"):
         oi_ym = oi[oi["year_month"] == ym]
         fd_ym = fd[fd["year_month"] == ym]
