@@ -38,6 +38,84 @@ CANCELED_STATUS = "shipping canceled"
 LATE_STATUS = "late delivery"
 
 
+# Deterministic priority when an order has conflicting delivery statuses across line items:
+#   1. Late delivery     (highest risk — any late item flags the order late)
+#   2. Shipping on time
+#   3. Advance shipping
+#   4. Shipping canceled (only if every line item in the order is canceled)
+DELIVERY_STATUS_PRIORITY = {
+    "late delivery": 0,
+    "shipping on time": 1,
+    "advance shipping": 2,
+    "shipping canceled": 3,
+}
+
+
+def resolve_order_delivery_status(statuses: pd.Series) -> str:
+    """Resolve one deterministic order-level delivery_status using priority order."""
+    non_null = [str(s).strip() for s in statuses.dropna() if str(s).strip()]
+    if not non_null:
+        return ""
+    return min(non_null, key=lambda s: (DELIVERY_STATUS_PRIORITY.get(s.lower(), 99), s.lower()))
+
+
+def aggregate_fact_delivery(df: pd.DataFrame) -> Tuple[pd.DataFrame, int]:
+    """Collapse order-item rows to strictly one row per order_id with consistent flags.
+
+    Returns (fact_delivery_df, conflicting_order_count).
+    Flags (`is_late`, `is_delivered`, `is_on_time_or_advance`, `is_canceled`) are ALWAYS
+    derived from the single resolved order-level `delivery_status` so Python, SQL, and DAX agree.
+    """
+    conflicting_orders = 0
+    if "delivery_status" in df.columns:
+        per_order_nuniq = (
+            df.assign(_ds_norm=df["delivery_status"].fillna("").astype(str).str.strip().str.lower())
+            .groupby("order_id")["_ds_norm"]
+            .nunique()
+        )
+        conflicting_orders = int((per_order_nuniq > 1).sum())
+
+    agg_spec = {
+        "order_date_only": "min",
+        "shipping_date": "max",
+        "customer_id": "first",
+        "market": "first",
+        "order_region": "first",
+        "order_country": "first",
+        "shipping_mode": "first",
+        "order_status": "first",
+        "delivery_status": resolve_order_delivery_status,
+        "days_for_shipping_real": "max",
+        "days_for_shipment_scheduled": "max",
+        "shipping_delay_days": "max",
+        "is_demo_data": "max",
+    }
+    agg_spec = {k: v for k, v in agg_spec.items() if k in df.columns}
+
+    fact_delivery = (
+        df.groupby("order_id", as_index=False)
+        .agg(agg_spec)
+        .rename(columns={"order_date_only": "order_date"})
+        .sort_values("order_id")
+        .reset_index(drop=True)
+    )
+
+    if "delivery_status" in fact_delivery.columns:
+        status_norm = fact_delivery["delivery_status"].fillna("").astype(str).str.strip().str.lower()
+        fact_delivery["is_late"] = status_norm.eq(LATE_STATUS).astype(int)
+        fact_delivery["is_delivered"] = status_norm.isin(DELIVERED_STATUSES).astype(int)
+        fact_delivery["is_on_time_or_advance"] = status_norm.isin(ON_TIME_OR_ADVANCE_STATUSES).astype(int)
+        fact_delivery["is_canceled"] = status_norm.eq(CANCELED_STATUS).astype(int)
+    else:
+        fact_delivery["is_late"] = 0
+        fact_delivery["is_delivered"] = 0
+        fact_delivery["is_on_time_or_advance"] = 0
+        fact_delivery["is_canceled"] = 0
+
+    assert fact_delivery["order_id"].is_unique, "fact_delivery grain violation: order_id must be unique"
+    return fact_delivery, conflicting_orders
+
+
 def calculate_delivery_kpis(fact_delivery: pd.DataFrame) -> Dict[str, object]:
     """Compute order-grain delivery KPIs using consistent business definitions.
 
@@ -398,36 +476,8 @@ def clean_dataset(input_path: Path | None = None, output_dir: Path = PROCESSED_D
     )
     fact_order_items.to_csv(output_dir / "fact_order_items.csv", index=False)
 
-    # fact_delivery (strictly ONE row per order_id!)
-    # Documented deduplication rule: take the order-level maximum risk/delay if any line differs.
-    agg_spec = {
-        "order_date_only": "min",
-        "shipping_date": "max",
-        "customer_id": "first",
-        "market": "first",
-        "order_region": "first",
-        "order_country": "first",
-        "shipping_mode": "first",
-        "order_status": "first",
-        "delivery_status": "first",
-        "days_for_shipping_real": "max",
-        "days_for_shipment_scheduled": "max",
-        "shipping_delay_days": "max",
-        "is_late": "max",
-        "is_delivered": "max",
-        "is_on_time_or_advance": "max",
-        "is_canceled": "max",
-        "is_demo_data": "max",
-    }
-    agg_spec = {k: v for k, v in agg_spec.items() if k in df.columns}
-    fact_delivery = (
-        df.groupby("order_id", as_index=False)
-        .agg(agg_spec)
-        .rename(columns={"order_date_only": "order_date"})
-        .sort_values("order_id")
-        .reset_index(drop=True)
-    )
-    assert fact_delivery["order_id"].is_unique, "fact_delivery grain violation: order_id must be unique"
+    # fact_delivery (strictly ONE row per order_id with deterministic conflict resolution!)
+    fact_delivery, conflicting_delivery_orders = aggregate_fact_delivery(df)
     fact_delivery.to_csv(output_dir / "fact_delivery.csv", index=False)
 
     distinct_orders = int(df["order_id"].nunique()) if "order_id" in df.columns else 0
@@ -463,6 +513,7 @@ def clean_dataset(input_path: Path | None = None, output_dir: Path = PROCESSED_D
         "negative_price_rows": neg_price,
         "negative_profit_rows": neg_profit,
         "status_vs_shipping_days_disagreements": status_numeric_disagreements,
+        "conflicting_order_delivery_statuses": conflicting_delivery_orders,
         "distinct_orders": distinct_orders,
         "distinct_order_items": distinct_order_items,
         "distinct_products": distinct_products,
@@ -489,7 +540,7 @@ def clean_dataset(input_path: Path | None = None, output_dir: Path = PROCESSED_D
             f"Parsed dates with errors='coerce' without silently deleting rows (invalid shipping_date: {invalid_dates.get('shipping_date', 0)}, invalid order_date: {invalid_dates.get('order_date', 0)}).",
             "Imputed missing optional Customer City values as 'Unknown' to preserve order revenue integrity.",
             f"Flagged {status_numeric_disagreements} row(s) where delivery_status disagrees with numeric shipping_delay_days for investigation rather than overwriting source values.",
-            f"Enforced strict one-row-per-order grain in fact_delivery ({distinct_orders} rows) using documented max() aggregation rule so late delivery rate always uses distinct orders.",
+            f"Enforced strict one-row-per-order grain in fact_delivery ({distinct_orders} rows) using deterministic priority rule (Late > On-Time > Advance > Canceled; {conflicting_delivery_orders} conflicting order(s) resolved) and derived all delivery flags directly from the resolved status.",
         ],
     }
 

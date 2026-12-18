@@ -33,6 +33,7 @@
   "negative_price_rows": 0,
   "negative_profit_rows": 334,
   "status_vs_shipping_days_disagreements": 3,
+  "conflicting_order_delivery_statuses": 0,
   "distinct_orders": 2400,
   "distinct_order_items": 4556,
   "distinct_products": 24,
@@ -59,6 +60,6 @@
     "Parsed dates with errors='coerce' without silently deleting rows (invalid shipping_date: 2, invalid order_date: 0).",
     "Imputed missing optional Customer City values as 'Unknown' to preserve order revenue integrity.",
     "Flagged 3 row(s) where delivery_status disagrees with numeric shipping_delay_days for investigation rather than overwriting source values.",
-    "Enforced strict one-row-per-order grain in fact_delivery (2400 rows) using documented max() aggregation rule so late delivery rate always uses distinct orders."
+    "Enforced strict one-row-per-order grain in fact_delivery (2400 rows) using deterministic priority rule (Late > On-Time > Advance > Canceled; 0 conflicting order(s) resolved) and derived all delivery flags directly from the resolved status."
   ]
 }

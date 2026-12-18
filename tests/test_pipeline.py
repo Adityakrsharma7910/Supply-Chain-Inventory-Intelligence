@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.clean_data import calculate_delivery_kpis
+from src.clean_data import aggregate_fact_delivery, calculate_delivery_kpis
 from src.load_to_mysql import (
     LOAD_PLAN,
     TableLoadSpec,
@@ -168,6 +168,78 @@ class TestDeliveryKPIs(unittest.TestCase):
         self.assertEqual(kpis["late_delivery_rate_pct"], dq["late_delivery_rate_pct"])
         self.assertEqual(kpis["cancellation_rate_pct"], dq["cancellation_rate_pct"])
         self.assertEqual(kpis["on_time_or_advance_share_pct"], dq["on_time_or_advance_share_pct"])
+
+    def test_conflicting_order_delivery_statuses_resolved_deterministically(self):
+        # Test order-item conflicts in varying row orders:
+        #   Order 101: On-Time + Late          -> Late delivery
+        #   Order 102: Advance + On-Time       -> Shipping on time
+        #   Order 103: Canceled + Advance      -> Advance shipping
+        #   Order 104: Canceled + Canceled     -> Shipping canceled
+        df = pd.DataFrame(
+            {
+                "order_id": [101, 101, 102, 102, 103, 103, 104, 104],
+                "order_date_only": pd.to_datetime(["2025-01-01"] * 8),
+                "delivery_status": [
+                    "Shipping on time",
+                    "Late delivery",
+                    "Advance shipping",
+                    "Shipping on time",
+                    "Shipping canceled",
+                    "Advance shipping",
+                    "Shipping canceled",
+                    "Shipping canceled",
+                ],
+                "days_for_shipping_real": [2, 5, 1, 3, 0, 1, 0, 0],
+                "days_for_shipment_scheduled": [2, 2, 2, 2, 2, 2, 2, 2],
+                "shipping_delay_days": [0, 3, -1, 1, -2, -1, -2, -2],
+            }
+        )
+        fd, conflicts = aggregate_fact_delivery(df)
+        self.assertEqual(conflicts, 3)  # orders 101, 102, 103 conflicted
+        status_map = dict(zip(fd["order_id"], fd["delivery_status"]))
+        self.assertEqual(status_map[101], "Late delivery")
+        self.assertEqual(status_map[102], "Shipping on time")
+        self.assertEqual(status_map[103], "Advance shipping")
+        self.assertEqual(status_map[104], "Shipping canceled")
+
+        # Verify flag consistency across every resolved order row
+        self.assertTrue((fd["is_delivered"] + fd["is_canceled"] == 1).all())
+        self.assertTrue((fd["is_late"] + fd["is_on_time_or_advance"] == fd["is_delivered"]).all())
+        self.assertTrue(((fd["delivery_status"] == "Late delivery").astype(int) == fd["is_late"]).all())
+
+        # Reversing input row order produces the exact same resolved statuses
+        fd_rev, conflicts_rev = aggregate_fact_delivery(df.iloc[::-1].reset_index(drop=True))
+        self.assertEqual(conflicts_rev, 3)
+        self.assertEqual(dict(zip(fd_rev["order_id"], fd_rev["delivery_status"])), status_map)
+
+    def test_powerbi_build_guide_measures_match_dax_library(self):
+        import re
+
+        dax_text = (PROJECT_ROOT / "powerbi" / "dax_measures.dax").read_text(encoding="utf-8")
+        guide_text = (PROJECT_ROOT / "powerbi" / "POWER_BI_BUILD_GUIDE.md").read_text(encoding="utf-8")
+
+        defined_measures = set()
+        for line in dax_text.splitlines():
+            m = re.match(r"^((?:\[SIM\]\s+)?[A-Za-z][A-Za-z0-9\s\-()/]+?)\s*=$", line.strip())
+            if m and not m.group(1).startswith("VAR "):
+                defined_measures.add(m.group(1).strip())
+
+        # Extract every backticked `[Measure Name]` (including `[SIM] ...`) in the build guide
+        # Exclude column references like DimDate[year_month]
+        referenced_measures = {
+            m.strip()
+            for m in re.findall(r"(?<![A-Za-z0-9_])`(\[(?:SIM\]\s+)?[^`\]]+(?:\][^`]+)?)`", guide_text)
+        }
+        # Strip surrounding brackets from non-[SIM] measure names to match DAX definitions
+        normalized_refs = set()
+        for ref in referenced_measures:
+            if ref.startswith("[SIM] "):
+                normalized_refs.add(ref)
+            else:
+                normalized_refs.add(ref.strip("[]"))
+
+        missing = sorted(normalized_refs - defined_measures)
+        self.assertEqual(missing, [], f"Build guide references missing DAX measure(s): {missing}")
 
 
 class TestMySQLLoaderSafety(unittest.TestCase):

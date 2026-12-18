@@ -35,7 +35,7 @@
 
 ### Page 1 — Executive Overview
 - **Cards:** `[Total Revenue]` (Total Sales), `[Total Profit]`, `[Profit Margin]`, `[Distinct Orders]` (Total Orders), `[Late Delivery Rate]` *(Late ÷ Delivered)*
-- **Visuals:** Monthly Sales Trend (line), Revenue by Category (bar), Profit by Region (bar), `[SIM]` Inventory Status snapshot (clearly tagged `SIMULATED DEMO DATA`)
+- **Visuals:** Monthly Sales Trend (line), Revenue by Category (bar), Profit by Region (bar), Inventory Status snapshot using `[SIM] Available Stock` / `[SIM] Product-Warehouse Pairs Below ROP` (clearly tagged `SIMULATED DEMO DATA`)
 - **Slicers:** Date (`DimDate[year_month]`), Region, Category, Shipping Mode
 
 ### Page 2 — Sales Analysis
