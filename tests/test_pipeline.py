@@ -14,7 +14,11 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.clean_data import aggregate_fact_delivery, calculate_delivery_kpis
+from src.clean_data import (
+    aggregate_fact_delivery,
+    build_delivery_conflict_report,
+    calculate_delivery_kpis,
+)
 from src.load_to_mysql import (
     LOAD_PLAN,
     TableLoadSpec,
@@ -36,6 +40,7 @@ class TestPipelineOutputs(unittest.TestCase):
             "dim_date.csv",
             "fact_order_items.csv",
             "fact_delivery.csv",
+            "delivery_status_conflicts.csv",
             "sim_products.csv",
             "sim_suppliers.csv",
             "sim_warehouses.csv",
@@ -211,6 +216,26 @@ class TestDeliveryKPIs(unittest.TestCase):
         fd_rev, conflicts_rev = aggregate_fact_delivery(df.iloc[::-1].reset_index(drop=True))
         self.assertEqual(conflicts_rev, 3)
         self.assertEqual(dict(zip(fd_rev["order_id"], fd_rev["delivery_status"])), status_map)
+
+        # Verify conflict report lists exactly the 3 mixed-status orders
+        report = build_delivery_conflict_report(df)
+        self.assertEqual(list(report["order_id"]), [101, 102, 103])
+        self.assertEqual(
+            dict(zip(report["order_id"], report["resolved_delivery_status"])),
+            {101: "Late delivery", 102: "Shipping on time", 103: "Advance shipping"},
+        )
+
+        # Verify calculate_delivery_kpis matches resolved order-level statuses exactly
+        kpis = calculate_delivery_kpis(fd)
+        self.assertEqual(kpis["total_orders"], 4)
+        self.assertEqual(kpis["delivered_orders"], 3)
+        self.assertEqual(kpis["canceled_orders"], 1)
+        self.assertEqual(kpis["late_orders"], 1)
+        self.assertEqual(kpis["on_time_orders"], 1)
+        self.assertEqual(kpis["advance_orders"], 1)
+        self.assertEqual(kpis["late_delivery_rate_pct"], 33.33)
+        self.assertEqual(kpis["on_time_or_advance_share_pct"], 66.67)
+        self.assertEqual(kpis["cancellation_rate_pct"], 25.0)
 
     def test_powerbi_build_guide_measures_match_dax_library(self):
         import re

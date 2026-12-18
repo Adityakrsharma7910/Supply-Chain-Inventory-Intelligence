@@ -59,6 +59,39 @@ def resolve_order_delivery_status(statuses: pd.Series) -> str:
     return min(non_null, key=lambda s: (DELIVERY_STATUS_PRIORITY.get(s.lower(), 99), s.lower()))
 
 
+def build_delivery_conflict_report(df: pd.DataFrame) -> pd.DataFrame:
+    """Return a DataFrame documenting every order_id with conflicting delivery statuses."""
+    cols = [
+        "order_id",
+        "item_count",
+        "distinct_statuses_found",
+        "resolved_delivery_status",
+        "resolution_rule",
+    ]
+    if "delivery_status" not in df.columns or df.empty:
+        return pd.DataFrame(columns=cols)
+
+    work = df[["order_id", "delivery_status"]].copy()
+    work["_ds_clean"] = work["delivery_status"].fillna("").astype(str).str.strip()
+    work["_ds_norm"] = work["_ds_clean"].str.lower()
+
+    rows = []
+    for order_id, grp in work.groupby("order_id"):
+        if grp["_ds_norm"].nunique() > 1:
+            unique_statuses = sorted(set(grp["_ds_clean"].tolist()))
+            resolved = resolve_order_delivery_status(grp["delivery_status"])
+            rows.append(
+                {
+                    "order_id": order_id,
+                    "item_count": int(len(grp)),
+                    "distinct_statuses_found": " | ".join(unique_statuses),
+                    "resolved_delivery_status": resolved,
+                    "resolution_rule": "Late delivery > Shipping on time > Advance shipping > Shipping canceled",
+                }
+            )
+    return pd.DataFrame(rows, columns=cols).sort_values("order_id").reset_index(drop=True) if rows else pd.DataFrame(columns=cols)
+
+
 def aggregate_fact_delivery(df: pd.DataFrame) -> Tuple[pd.DataFrame, int]:
     """Collapse order-item rows to strictly one row per order_id with consistent flags.
 
@@ -477,6 +510,9 @@ def clean_dataset(input_path: Path | None = None, output_dir: Path = PROCESSED_D
     fact_order_items.to_csv(output_dir / "fact_order_items.csv", index=False)
 
     # fact_delivery (strictly ONE row per order_id with deterministic conflict resolution!)
+    conflict_report = build_delivery_conflict_report(df)
+    conflict_report.to_csv(output_dir / "delivery_status_conflicts.csv", index=False)
+
     fact_delivery, conflicting_delivery_orders = aggregate_fact_delivery(df)
     fact_delivery.to_csv(output_dir / "fact_delivery.csv", index=False)
 
