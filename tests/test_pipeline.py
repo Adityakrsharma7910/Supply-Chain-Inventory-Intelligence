@@ -298,6 +298,74 @@ class TestMySQLLoaderSafety(unittest.TestCase):
         self.assertIn("delivered_orders", nb03)
         self.assertNotIn("d['late_orders'] / d['total_orders']", nb03)
 
+    def test_sql_schema_columns_match_exported_csv_columns(self):
+        """Catch any schema-vs-CSV column mismatch (unknown-column errors in MySQL)."""
+        import re
+
+        schema_sql = (PROJECT_ROOT / "sql" / "01_schema.sql").read_text(encoding="utf-8")
+        table_blocks = re.findall(
+            r"CREATE TABLE IF NOT EXISTS\s+(\w+)\s*\((.*?)\n\);",
+            schema_sql,
+            flags=re.S,
+        )
+        schema_cols = {}
+        skip_prefixes = ("PRIMARY", "CONSTRAINT", "INDEX", "UNIQUE", "FOREIGN", "KEY")
+        for tbl, body in table_blocks:
+            cols = set()
+            for line in body.splitlines():
+                stripped = line.strip()
+                if not stripped or stripped.startswith("--") or stripped.upper().startswith(skip_prefixes):
+                    continue
+                col_name = stripped.split()[0].strip("`")
+                cols.add(col_name)
+            schema_cols[tbl] = cols
+
+        for spec in LOAD_PLAN:
+            self.assertIn(spec.table_name, schema_cols)
+            csv_cols = set(pd.read_csv(PROCESSED_DIR / spec.csv_filename, nrows=1).columns)
+            # Every declared PK must exist in its exported CSV
+            for pk in spec.primary_keys:
+                self.assertIn(pk, csv_cols, f"{spec.csv_filename} missing PK '{pk}'")
+                self.assertIn(pk, schema_cols[spec.table_name], f"{spec.table_name} missing PK '{pk}'")
+            # Every non-staging CSV column must exist in sql/01_schema.sql
+            if not spec.is_staging:
+                extra = csv_cols - schema_cols[spec.table_name]
+                self.assertEqual(extra, set(), f"Unmapped CSV cols for {spec.table_name}: {extra}")
+                missing = schema_cols[spec.table_name] - csv_cols
+                self.assertEqual(missing, set(), f"Schema cols missing from {spec.csv_filename}: {missing}")
+
+        # Verify delivery flag columns referenced by SQL scripts exist in fact_delivery schema & CSV
+        for flag in ("is_late", "is_delivered", "is_on_time_or_advance", "is_canceled"):
+            self.assertIn(flag, schema_cols["fact_delivery"])
+            self.assertIn(flag, schema_cols["stg_orders"])
+
+    def test_mysql_loader_disposes_engine_on_failure(self):
+        """Verify engine.dispose() always runs even when DB connection fails."""
+        from unittest.mock import MagicMock, patch
+        import types
+        from src.load_to_mysql import load_all_to_mysql
+
+        class FakeSQLAlchemyError(Exception):
+            pass
+
+        fake_engine = MagicMock()
+        fake_engine.connect.side_effect = FakeSQLAlchemyError("simulated connection failure")
+
+        fake_sa = types.ModuleType("sqlalchemy")
+        fake_sa.create_engine = lambda *a, **kw: fake_engine
+        fake_sa.text = lambda s: s
+
+        fake_exc = types.ModuleType("sqlalchemy.exc")
+        fake_exc.SQLAlchemyError = FakeSQLAlchemyError
+
+        env = {"MYSQL_USER": "test_user", "MYSQL_PASSWORD": "test_password"}
+        with patch.dict("os.environ", env, clear=False):
+            with patch.dict(sys.modules, {"sqlalchemy": fake_sa, "sqlalchemy.exc": fake_exc}):
+                with self.assertRaises(FakeSQLAlchemyError):
+                    load_all_to_mysql()
+
+        fake_engine.dispose.assert_called_once()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
