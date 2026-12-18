@@ -1,12 +1,13 @@
 """Compare Power BI exported KPI results against Python expected_kpis.csv.
 
 Validations performed:
+  - Input files exist and are non-empty.
   - Required columns present in both files (handles bracketed DAX Studio headers).
-  - Duplicate (measure, filter_context) pairs rejected with non-zero exit code.
+  - Duplicate (measure, filter_context) pairs flagged as DUPLICATE (non-zero exit).
   - Missing actual KPI rows flagged as MISSING.
-  - Unexpected extra actual KPI rows flagged as EXTRA.
-  - Non-numeric or non-finite values (NaN, inf, text) flagged as INVALID.
-  - Absolute difference compared against tolerance (default 0.01): PASS / FAIL.
+  - Unexpected actual KPI rows flagged as UNEXPECTED.
+  - Non-numeric or non-finite values (text, NaN, inf) flagged as INVALID.
+  - Numerical mismatch exceeding tolerance (default 0.01) flagged as FAIL.
 
 Usage:
     python src/compare_powerbi_results.py \
@@ -37,12 +38,18 @@ def _normalise_columns(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def _validate_no_duplicates(df: pd.DataFrame, label: str) -> pd.DataFrame:
-    """Return DataFrame of duplicate (measure, filter_context) pairs, if any."""
-    dups = df[df.duplicated(subset=["measure", "filter_context"], keep=False)].copy()
-    if not dups.empty:
-        dups["_source"] = label
-    return dups
+def _read_non_empty_csv(path: Path, label: str) -> pd.DataFrame:
+    if not path.exists():
+        raise FileNotFoundError(f"{label} CSV not found: {path}")
+    if path.stat().st_size == 0:
+        raise ValueError(f"{label} CSV is empty: {path}")
+    try:
+        df = pd.read_csv(path)
+    except pd.errors.EmptyDataError as exc:
+        raise ValueError(f"{label} CSV has no readable data: {path}") from exc
+    if df.empty:
+        raise ValueError(f"{label} CSV contains zero data rows: {path}")
+    return _normalise_columns(df)
 
 
 def compare_kpis(
@@ -50,8 +57,8 @@ def compare_kpis(
     actual_path: Path = DEFAULT_ACTUAL,
     tolerance: float = 0.01,
 ) -> Tuple[pd.DataFrame, bool]:
-    exp_df = _normalise_columns(pd.read_csv(expected_path))
-    act_df = _normalise_columns(pd.read_csv(actual_path))
+    exp_df = _read_non_empty_csv(expected_path, "Expected")
+    act_df = _read_non_empty_csv(actual_path, "Actual")
 
     for col in ("measure", "filter_context", "expected_value"):
         if col not in exp_df.columns:
@@ -60,26 +67,36 @@ def compare_kpis(
         if col not in act_df.columns:
             raise ValueError(f"Actual CSV missing required column '{col}'.")
 
-    # Strip whitespace around join keys for reliable comparison
     for df in (exp_df, act_df):
         df["measure"] = df["measure"].astype(str).str.strip()
         df["filter_context"] = df["filter_context"].astype(str).str.strip()
 
-    exp_dups = _validate_no_duplicates(exp_df, "expected")
-    act_dups = _validate_no_duplicates(act_df, "actual")
-    if not exp_dups.empty or not act_dups.empty:
-        parts = []
-        if not exp_dups.empty:
-            pairs = sorted(set(zip(exp_dups["measure"], exp_dups["filter_context"])))
-            parts.append(f"expected duplicates: {pairs}")
-        if not act_dups.empty:
-            pairs = sorted(set(zip(act_dups["measure"], act_dups["filter_context"])))
-            parts.append(f"actual duplicates: {pairs}")
-        raise ValueError("Duplicate (measure, filter_context) pair(s) detected: " + "; ".join(parts))
+    # Check for duplicate keys in expected & actual before merging
+    dup_rows = []
+    for label, frame, val_col in (
+        ("expected", exp_df, "expected_value"),
+        ("actual", act_df, "actual_value"),
+    ):
+        dups = frame[frame.duplicated(subset=["measure", "filter_context"], keep=False)]
+        if not dups.empty:
+            for (m, ctx), grp in dups.groupby(["measure", "filter_context"]):
+                dup_rows.append(
+                    {
+                        "measure": m,
+                        "filter_context": ctx,
+                        "expected_value": np.nan,
+                        "actual_value": np.nan,
+                        "abs_diff": np.nan,
+                        "status": "DUPLICATE",
+                        "detail": f"{len(grp)} rows in {label} ({val_col})",
+                    }
+                )
 
-    # Outer merge detects BOTH missing expected rows AND unexpected extra actual rows!
-    merged = exp_df[["measure", "filter_context", "expected_value"]].merge(
-        act_df[["measure", "filter_context", "actual_value"]],
+    exp_dedup = exp_df.drop_duplicates(subset=["measure", "filter_context"], keep="first")
+    act_dedup = act_df.drop_duplicates(subset=["measure", "filter_context"], keep="first")
+
+    merged = exp_dedup[["measure", "filter_context", "expected_value"]].merge(
+        act_dedup[["measure", "filter_context", "actual_value"]],
         on=["measure", "filter_context"],
         how="outer",
         indicator=True,
@@ -91,10 +108,14 @@ def compare_kpis(
     merged["actual_value_num"] = act_num
     merged["abs_diff"] = (act_num - exp_num).abs()
 
+    dup_pair_set = {(r["measure"], r["filter_context"]) for r in dup_rows}
+
     def _status(row) -> str:
+        if (row["measure"], row["filter_context"]) in dup_pair_set:
+            return "DUPLICATE"
         side = row["_merge"]
         if side == "right_only":
-            return "EXTRA"
+            return "UNEXPECTED"
         if side == "left_only":
             return "MISSING"
         ev = row["expected_value_num"]
@@ -108,7 +129,7 @@ def compare_kpis(
         ["measure", "filter_context", "expected_value_num", "actual_value_num", "abs_diff", "status"]
     ].rename(columns={"expected_value_num": "expected_value", "actual_value_num": "actual_value"})
 
-    all_passed = bool((out["status"] == "PASS").all()) and not out.empty
+    all_passed = bool((out["status"] == "PASS").all()) and not dup_rows and not out.empty
     return out, all_passed
 
 
@@ -119,37 +140,31 @@ def main() -> int:
     parser.add_argument("--tolerance", type=float, default=0.01)
     args = parser.parse_args()
 
-    if not args.expected.exists():
-        print(f"[ERROR] Expected KPI CSV not found: {args.expected}")
-        return 2
-    if not args.actual.exists():
-        print(
-            f"[ERROR] Actual export not found: {args.actual}\n"
-            "Run powerbi/verification/validate_dax.dax in Power BI Desktop / DAX Studio "
-            "and export the results to that path first."
-        )
-        return 2
-
     try:
         results, all_passed = compare_kpis(args.expected, args.actual, tolerance=args.tolerance)
-    except Exception as exc:
-        print(f"[ERROR] Validation failed: {exc}")
+    except FileNotFoundError as exc:
+        print(
+            f"[PENDING / ERROR] {exc}\n"
+            "Run powerbi/verification/validate_dax.dax in Power BI Desktop / DAX Studio "
+            "and export results to powerbi/verification/actual_kpis.csv first."
+        )
+        return 2
+    except ValueError as exc:
+        print(f"[ERROR] Invalid input: {exc}")
         return 2
 
     for _, r in results.iterrows():
         diff_str = f"{r['abs_diff']:.6f}" if pd.notna(r["abs_diff"]) else "N/A"
         exp_str = f"{r['expected_value']:.4f}" if pd.notna(r["expected_value"]) else "N/A"
         act_str = f"{r['actual_value']:.4f}" if pd.notna(r["actual_value"]) else "N/A"
-        print(
-            f"[{r['status']:7s}] {r['measure']} | {r['filter_context']} | "
-            f"expected={exp_str} | actual={act_str} | diff={diff_str}"
-        )
+        print(f"{r['status']} | {r['measure']} | {r['filter_context']} | expected={exp_str} | actual={act_str} | diff={diff_str}")
 
     counts = results["status"].value_counts().to_dict()
     print(
         f"\nSummary: {counts.get('PASS', 0)} PASS, {counts.get('FAIL', 0)} FAIL, "
-        f"{counts.get('MISSING', 0)} MISSING, {counts.get('EXTRA', 0)} EXTRA, "
-        f"{counts.get('INVALID', 0)} INVALID (tolerance={args.tolerance})"
+        f"{counts.get('MISSING', 0)} MISSING, {counts.get('UNEXPECTED', 0)} UNEXPECTED, "
+        f"{counts.get('DUPLICATE', 0)} DUPLICATE, {counts.get('INVALID', 0)} INVALID "
+        f"(tolerance={args.tolerance})"
     )
     return 0 if all_passed else 1
 
