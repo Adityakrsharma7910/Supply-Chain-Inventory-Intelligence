@@ -1,0 +1,179 @@
+// =============================================================================
+// DAX Measure Library — Supply Chain & Inventory Intelligence System
+// IMPORTANT: Keep historical measures and SIMULATED inventory/supplier measures
+// in separate display folders so stakeholders never mix the two streams.
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// Display Folder: 01 Sales & Profitability (Observed / Demo Historical Data)
+// -----------------------------------------------------------------------------
+
+Total Revenue =
+SUM(FactOrderItems[sales])
+
+Total Net Sales =
+SUM(FactOrderItems[order_item_total])
+
+Total Profit =
+SUM(FactOrderItems[profit])
+
+Total Discount Amount =
+SUM(FactOrderItems[order_item_discount])
+
+Total Units Ordered =
+SUM(FactOrderItems[order_item_quantity])
+
+Distinct Orders =
+DISTINCTCOUNT(FactOrderItems[order_id])
+
+Order Item Count =
+DISTINCTCOUNT(FactOrderItems[order_item_id])
+
+Avg Items Per Order =
+DIVIDE([Order Item Count], [Distinct Orders], 0)
+
+Avg Order Value =
+DIVIDE([Total Revenue], [Distinct Orders], 0)
+
+Profit Margin =
+DIVIDE([Total Profit], [Total Revenue], 0)
+
+MoM Revenue =
+VAR PrevMonth =
+    CALCULATE(
+        [Total Revenue],
+        DATEADD(DimDate[date], -1, MONTH)
+    )
+RETURN
+    DIVIDE([Total Revenue] - PrevMonth, PrevMonth, BLANK())
+
+// -----------------------------------------------------------------------------
+// Display Folder: 02 Delivery & Logistics (Validated Order Grain: FactDelivery)
+// -----------------------------------------------------------------------------
+
+Delivery Orders =
+DISTINCTCOUNT(FactDelivery[order_id])
+
+Late Orders =
+CALCULATE(
+    DISTINCTCOUNT(FactDelivery[order_id]),
+    FactDelivery[is_late] = 1
+)
+
+Late Delivery Rate =
+DIVIDE([Late Orders], [Delivery Orders], 0)
+
+On-Time or Advance Share =
+1 - [Late Delivery Rate]
+
+Avg Actual Shipping Days =
+AVERAGE(FactDelivery[days_for_shipping_real])
+
+Avg Scheduled Shipping Days =
+AVERAGE(FactDelivery[days_for_shipment_scheduled])
+
+Avg Shipping Delay Days =
+AVERAGE(FactDelivery[shipping_delay_days])
+
+// -----------------------------------------------------------------------------
+// Display Folder: 03 SIMULATED Inventory (Latest Snapshot — DO NOT SUM HISTORY!)
+// FactInventoryLatestSnapshot has strictly ONE row per (product_id, warehouse_id)
+// -----------------------------------------------------------------------------
+
+[SIM] Available Stock =
+SUM(FactInventoryLatestSnapshot[closing_stock])
+
+[SIM] Inventory Value (Assumed Cost) =
+SUMX(
+    FactInventoryLatestSnapshot,
+    FactInventoryLatestSnapshot[closing_stock]
+        * FactInventoryLatestSnapshot[unit_cost_assumption]
+)
+
+[SIM] Product-Warehouse Pairs Below ROP =
+CALCULATE(
+    COUNTROWS(FactInventoryLatestSnapshot),
+    FactInventoryLatestSnapshot[closing_stock] <= FactInventoryLatestSnapshot[reorder_point]
+)
+
+[SIM] Distinct Products Below ROP =
+CALCULATE(
+    DISTINCTCOUNT(FactInventoryLatestSnapshot[product_id]),
+    FILTER(
+        FactInventoryLatestSnapshot,
+        FactInventoryLatestSnapshot[closing_stock] <= FactInventoryLatestSnapshot[reorder_point]
+    )
+)
+
+[SIM] Critical or Stockout Pairs =
+CALCULATE(
+    COUNTROWS(FactInventoryLatestSnapshot),
+    FactInventoryLatestSnapshot[stock_status] IN { "Critical", "Stockout" }
+)
+
+[SIM] Excess Stock Pairs =
+CALCULATE(
+    COUNTROWS(FactInventoryLatestSnapshot),
+    FactInventoryLatestSnapshot[stock_status] = "Excess"
+)
+
+[SIM] Avg Days of Cover =
+VAR AvgAdd = AVERAGE(FactInventoryLatestSnapshot[avg_daily_demand])
+RETURN
+    IF(
+        AvgAdd > 0,
+        AVERAGEX(
+            FactInventoryLatestSnapshot,
+            DIVIDE(
+                FactInventoryLatestSnapshot[closing_stock],
+                FactInventoryLatestSnapshot[avg_daily_demand],
+                BLANK()
+            )
+        ),
+        BLANK()
+    )
+
+// Time-series simulated measures (safe on FactInventoryDaily)
+[SIM] Stockout Events =
+SUM(FactInventoryDaily[stockout_flag])
+
+[SIM] Unfulfilled Demand Units =
+SUM(FactInventoryDaily[unfulfilled_demand])
+
+// -----------------------------------------------------------------------------
+// Display Folder: 04 SIMULATED Supplier & PO Performance
+// -----------------------------------------------------------------------------
+
+[SIM] Synthetic Suppliers =
+DISTINCTCOUNT(DimSupplier[supplier_id])
+
+[SIM] Total POs =
+DISTINCTCOUNT(FactPurchaseOrders[po_id])
+
+[SIM] Received POs =
+CALCULATE(
+    DISTINCTCOUNT(FactPurchaseOrders[po_id]),
+    FactPurchaseOrders[status] = "Received"
+)
+
+[SIM] Late Received POs =
+CALCULATE(
+    DISTINCTCOUNT(FactPurchaseOrders[po_id]),
+    FactPurchaseOrders[status] = "Received",
+    FactPurchaseOrders[is_late_receipt] = 1
+)
+
+[SIM] Late Receipt Rate =
+DIVIDE([SIM] Late Received POs, [SIM] Received POs, 0)
+
+[SIM] Avg Assumed Lead Time =
+AVERAGE(DimSupplier[assumed_lead_time_days])
+
+[SIM] Avg PO Receipt Delay =
+CALCULATE(
+    AVERAGE(FactPurchaseOrders[receipt_delay_days]),
+    FactPurchaseOrders[status] = "Received"
+)
+
+[SIM] Total PO Value (Assumed Cost) =
+SUM(FactPurchaseOrders[purchase_value_assumed])

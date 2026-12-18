@@ -1,0 +1,37 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Secrets and local environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Raw and processed datasets (do not commit raw source files or large CSVs)
+data/raw/
+data/processed/*.csv
+data/processed/*.db
+data/processed/*.sqlite
+
+# Power BI temp files
+*.pbix~
+*.pbit~
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

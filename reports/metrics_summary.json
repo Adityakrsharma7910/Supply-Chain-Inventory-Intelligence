@@ -1,0 +1,235 @@
+{
+  "is_demo_data": true,
+  "source_filename": "sample_dataco_demo.csv",
+  "date_min": "2024-01-01",
+  "date_max": "2025-12-31",
+  "distinct_orders": 2400,
+  "distinct_order_items": 4556,
+  "total_sales": 1118828.33,
+  "total_profit": 169012.45,
+  "profit_margin_pct": 15.11,
+  "total_discounts": 116569.83,
+  "discount_profit_corr": -0.44,
+  "late_orders": 1289,
+  "late_delivery_rate_pct": 53.71,
+  "avg_actual_shipping_days": 3.61,
+  "top_category": {
+    "category_name": "Camping & Hiking",
+    "sales": 261675.79,
+    "profit": 39861.77
+  },
+  "top_region_by_profit": {
+    "order_region": "West of USA",
+    "sales": 208490.73,
+    "profit": 33023.91
+  },
+  "lowest_region_by_profit": {
+    "order_region": "North Africa",
+    "sales": 80805.65000000001,
+    "profit": 13024.35
+  },
+  "shipping_mode_breakdown": [
+    {
+      "shipping_mode": "First Class",
+      "total_orders": 412,
+      "late_orders": 358,
+      "avg_real_days": 2.41,
+      "avg_sched_days": 1.0,
+      "late_pct": 86.89
+    },
+    {
+      "shipping_mode": "Second Class",
+      "total_orders": 505,
+      "late_orders": 357,
+      "avg_real_days": 3.36,
+      "avg_sched_days": 2.0,
+      "late_pct": 70.69
+    },
+    {
+      "shipping_mode": "Same Day",
+      "total_orders": 118,
+      "late_orders": 46,
+      "avg_real_days": 0.51,
+      "avg_sched_days": 0.0,
+      "late_pct": 38.98
+    },
+    {
+      "shipping_mode": "Standard Class",
+      "total_orders": 1365,
+      "late_orders": 528,
+      "avg_real_days": 4.34,
+      "avg_sched_days": 4.0,
+      "late_pct": 38.68
+    }
+  ],
+  "region_late_breakdown": [
+    {
+      "order_region": "Southeast Asia",
+      "total_orders": 262,
+      "late_orders": 155,
+      "late_pct": 59.16
+    },
+    {
+      "order_region": "Central America",
+      "total_orders": 327,
+      "late_orders": 190,
+      "late_pct": 58.1
+    },
+    {
+      "order_region": "Southern Europe",
+      "total_orders": 314,
+      "late_orders": 173,
+      "late_pct": 55.1
+    },
+    {
+      "order_region": "East of USA",
+      "total_orders": 229,
+      "late_orders": 123,
+      "late_pct": 53.71
+    },
+    {
+      "order_region": "Western Europe",
+      "total_orders": 359,
+      "late_orders": 190,
+      "late_pct": 52.92
+    },
+    {
+      "order_region": "North Africa",
+      "total_orders": 186,
+      "late_orders": 98,
+      "late_pct": 52.69
+    },
+    {
+      "order_region": "South America",
+      "total_orders": 297,
+      "late_orders": 152,
+      "late_pct": 51.18
+    },
+    {
+      "order_region": "West of USA",
+      "total_orders": 426,
+      "late_orders": 208,
+      "late_pct": 48.83
+    }
+  ],
+  "top_product_by_revenue": {
+    "product_name": "Field & Stream Sportsman 16 Gun Safe",
+    "sales": 104794.76,
+    "qty": 262
+  },
+  "top_product_by_demand": {
+    "product_name": "Hydro Flask 32oz Wide Mouth Bottle",
+    "order_item_quantity": 699
+  },
+  "sim_suppliers_breakdown": [
+    {
+      "supplier_id": "SUP-005",
+      "supplier_name": "Pacific Wave Goods (Simulated)",
+      "assumed_lead_time_days": 12,
+      "total_pos": 133,
+      "received_pos": 125,
+      "late_pos": 51,
+      "avg_delay": 1.22,
+      "po_value": 35098.36,
+      "late_rate_pct": 40.8
+    },
+    {
+      "supplier_id": "SUP-003",
+      "supplier_name": "HarborLine Outdoor Co (Simulated)",
+      "assumed_lead_time_days": 10,
+      "total_pos": 120,
+      "received_pos": 112,
+      "late_pos": 43,
+      "avg_delay": 0.9,
+      "po_value": 36037.69,
+      "late_rate_pct": 38.39
+    },
+    {
+      "supplier_id": "SUP-006",
+      "supplier_name": "Vanguard Sport Dist (Simulated)",
+      "assumed_lead_time_days": 8,
+      "total_pos": 146,
+      "received_pos": 140,
+      "late_pos": 45,
+      "avg_delay": 0.68,
+      "po_value": 27780.34,
+      "late_rate_pct": 32.14
+    },
+    {
+      "supplier_id": "SUP-002",
+      "supplier_name": "Meridian Athletics Mfg (Simulated)",
+      "assumed_lead_time_days": 7,
+      "total_pos": 126,
+      "received_pos": 123,
+      "late_pos": 23,
+      "avg_delay": 0.29,
+      "po_value": 31548.77,
+      "late_rate_pct": 18.7
+    },
+    {
+      "supplier_id": "SUP-004",
+      "supplier_name": "Summit Apparel Group (Simulated)",
+      "assumed_lead_time_days": 6,
+      "total_pos": 134,
+      "received_pos": 131,
+      "late_pos": 25,
+      "avg_delay": 0.17,
+      "po_value": 21505.44,
+      "late_rate_pct": 19.08
+    },
+    {
+      "supplier_id": "SUP-001",
+      "supplier_name": "Apex Gear Supply (Simulated)",
+      "assumed_lead_time_days": 5,
+      "total_pos": 111,
+      "received_pos": 106,
+      "late_pos": 13,
+      "avg_delay": 0.06,
+      "po_value": 49058.94,
+      "late_rate_pct": 12.26
+    }
+  ],
+  "sim_stock_status_counts": {
+    "Healthy": 37,
+    "Below ROP": 25,
+    "Excess": 5,
+    "Critical": 5
+  },
+  "sim_summary": {
+    "is_simulated": true,
+    "random_seed": 42,
+    "sim_window_days": 180,
+    "review_period_days": 1,
+    "service_target_assumption": 0.95,
+    "opening_stock_days_cover": 18,
+    "target_cover_days": 28,
+    "sim_date_min": "2025-07-05",
+    "sim_date_max": "2025-12-31",
+    "snapshot_rows": 12960,
+    "latest_snapshot_date": "2025-12-31",
+    "latest_snapshot_rows": 72,
+    "balance_equation_failures": 0,
+    "negative_stock_rows": 0,
+    "receipt_before_order_date_failures": 0,
+    "reproducibility_hash": "d1c7f94f783ebe08",
+    "synthetic_suppliers": 6,
+    "synthetic_warehouses": 3,
+    "total_closing_stock_latest": 368,
+    "total_inventory_value_assumed_latest": 28728.55,
+    "avg_days_of_cover_latest": 29.01,
+    "product_warehouse_below_rop": 30,
+    "distinct_products_below_rop": 18,
+    "critical_or_stockout_pw_latest": 5,
+    "excess_pw_latest": 5,
+    "total_stockout_events_window": 24,
+    "total_unfulfilled_units_window": 29,
+    "total_fulfilled_units_window": 2509,
+    "total_simulated_pos": 770,
+    "received_simulated_pos": 737,
+    "open_simulated_pos": 33,
+    "late_received_pos": 200,
+    "simulated_late_receipt_rate_pct": 27.14,
+    "total_po_value_assumed": 201029.54,
+    "repeatability_verified": true
+  }
+}

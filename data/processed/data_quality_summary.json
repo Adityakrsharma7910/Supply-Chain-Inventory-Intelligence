@@ -1,0 +1,59 @@
+{
+  "source_filename": "sample_dataco_demo.csv",
+  "is_demo_data": true,
+  "encoding_used": "utf-8",
+  "rows_before_cleaning": 4564,
+  "rows_after_cleaning": 4556,
+  "column_count": 37,
+  "cleaned_column_count": 46,
+  "exact_duplicate_rows_removed": 7,
+  "repeated_order_item_ids_after_dedup": 1,
+  "category_unique_before_std": 17,
+  "category_unique_after_std": 6,
+  "missing_values_in_key_columns": {
+    "order_id": 0,
+    "order_item_id": 0,
+    "product_card_id": 0,
+    "customer_id": 0,
+    "order_date": 0,
+    "sales": 0,
+    "order_item_quantity": 0,
+    "delivery_status": 0,
+    "shipping_mode": 0
+  },
+  "missing_values_nonzero_before_impute": {
+    "customer_city": 11,
+    "shipping_date": 2
+  },
+  "invalid_dates_coerced_to_nat": {
+    "order_date": 0,
+    "shipping_date": 2
+  },
+  "negative_quantity_rows": 0,
+  "negative_price_rows": 0,
+  "negative_profit_rows": 334,
+  "status_vs_shipping_days_disagreements": 3,
+  "distinct_orders": 2400,
+  "distinct_order_items": 4556,
+  "distinct_products": 24,
+  "distinct_customers": 300,
+  "date_min": "2024-01-01",
+  "date_max": "2025-12-31",
+  "calendar_days": 731,
+  "total_sales": 1118828.33,
+  "total_net_sales": 1002258.5,
+  "total_profit": 169012.45,
+  "profit_margin_pct": 15.11,
+  "late_orders": 1289,
+  "late_delivery_rate_pct": 53.71,
+  "cleaning_decisions": [
+    "Loaded sample_dataco_demo.csv with utf-8 encoding.",
+    "Standardised all column names to lowercase snake_case and coalesced known DataCo date/profit aliases.",
+    "Removed 7 exact duplicate row(s); retained all unique order_item_id records (1 repeats left).",
+    "Trimmed whitespace and unified casing in text fields (category_name unique count: 17 -> 6).",
+    "Parsed dates with errors='coerce' without silently deleting rows (invalid shipping_date: 2, invalid order_date: 0).",
+    "Imputed missing optional Customer City values as 'Unknown' to preserve order revenue integrity.",
+    "Flagged 3 row(s) where delivery_status disagrees with numeric shipping_delay_days for investigation rather than overwriting source values.",
+    "Enforced strict one-row-per-order grain in fact_delivery (2400 rows) using documented max() aggregation rule so late delivery rate always uses distinct orders."
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "all_reconciled": true,
+  "checks_run": 16,
+  "mismatches": {},
+  "sql_kpis": {
+    "order_items": 4556.0,
+    "distinct_order_items": 4556.0,
+    "distinct_orders": 2400.0,
+    "total_sales": 1118828.33,
+    "total_profit": 169012.45,
+    "delivery_rows": 2400.0,
+    "delivery_distinct_orders": 2400.0,
+    "late_orders": 1289.0,
+    "late_delivery_rate_pct": 53.71
+  },
+  "sql_inventory_latest": {
+    "latest_rows": 72.0,
+    "total_closing_stock": 368.0,
+    "inventory_value_assumed": 28728.55,
+    "pw_below_rop": 30.0,
+    "distinct_products_below_rop": 18.0
+  },
+  "sql_purchase_orders": {
+    "total_pos": 770.0,
+    "received_pos": 737.0,
+    "late_received_pos": 200.0,
+    "total_po_value_assumed": 201029.54
+  }
+}
