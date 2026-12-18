@@ -161,7 +161,7 @@ python -m unittest tests/test_mysql_integration.py -v
 | Below ROP on latest snapshot | `30` product×warehouse pairs (`18` distinct SKUs, `5` critical) | **SIMULATED** |
 | Simulated POs / late receipt rate | `770` POs (`737` received) / `27.14%` late | **SIMULATED** |
 | Python ↔ SQLite reconciliation | **24 / 24 checks passed** (`0` FK orphans, staging reconciled) | QA Validation |
-| Local unit tests (`unittest`) | **27 passed, 2 skipped** *(live MySQL tests auto-skipped locally; run in CI)* | QA Validation |
+| Local unit tests (`unittest`) | **36 passed, 2 skipped** *(live MySQL tests auto-skipped locally; run in CI)* | QA Validation |
 
 ---
 
@@ -186,11 +186,11 @@ python -m unittest tests/test_mysql_integration.py -v
   - **PBIP + TMDL semantic model:** [`powerbi/Supply_Chain_Dashboard.pbip`](powerbi/Supply_Chain_Dashboard.pbip) (`11` tables including `DimDate` marked `dataCategory: Time`, `DataFolderPath` Power Query parameter, `14` single-direction `1:*` relationships, `43` formatted measures with display folders in `_Measures.tmdl`)
   - **Minimal 5-page report shell:** `powerbi/Supply_Chain_Dashboard.Report/` (5 named pages ready for visuals; no risky unverified visual container JSON)
   - **Audited DAX library:** [`powerbi/dax_measures.dax`](powerbi/dax_measures.dax) (display folders, format strings, `[SIM]` prefixes, safe `DIVIDE()`, cancelled orders excluded from Late Delivery Rate)
-  - **Verification kit:** `src/export_expected_kpis.py` → [`powerbi/verification/expected_kpis.csv`](powerbi/verification/expected_kpis.csv) (`52` rows), [`powerbi/verification/validate_dax.dax`](powerbi/verification/validate_dax.dax), `src/compare_powerbi_results.py`, and [`powerbi/verification/CHECKLIST.md`](powerbi/verification/CHECKLIST.md)
+  - **Verification kit:** `src/export_expected_kpis.py` → [`powerbi/verification/expected_kpis.csv`](powerbi/verification/expected_kpis.csv) (**`127` dynamic rows**: Overall + every Region, Category, Shipping Mode, Month & Supplier), auto-generated [`powerbi/verification/validate_dax.dax`](powerbi/verification/validate_dax.dax), `src/compare_powerbi_results.py`, and [`powerbi/verification/CHECKLIST.md`](powerbi/verification/CHECKLIST.md)
   - **Design previews (mockups, NOT live Power BI exports):** [`powerbi/screenshots/README.md`](powerbi/screenshots/README.md)
 - **Not yet done (requires Power BI Desktop manually):**
   - Placing visuals & banners on the 5 report pages
-  - Refreshing & executing `validate_dax.dax` → `actual_kpis.csv` → `python src/compare_powerbi_results.py`
+  - Running `validate_dax.dax` → exporting `actual_kpis.csv` → confirming `python src/compare_powerbi_results.py` reports **127 / 127 PASS**
   - Saving `powerbi/Supply_Chain_Dashboard.pbix` and capturing live screenshots
 
 Follow the exact numbered steps in [`powerbi/POWER_BI_BUILD_GUIDE.md`](powerbi/POWER_BI_BUILD_GUIDE.md).
