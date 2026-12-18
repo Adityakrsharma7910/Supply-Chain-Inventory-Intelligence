@@ -255,6 +255,9 @@ def coalesce_column_aliases(df: pd.DataFrame) -> pd.DataFrame:
         "shipping_date": ["shipping_date_dateorders", "shipping_date"],
         "order_profit_per_order": ["order_profit_per_order", "benefit_per_order"],
         "product_card_id": ["product_card_id", "product_id"],
+        "customer_id": ["customer_id", "order_customer_id"],
+        "category_id": ["category_id", "product_category_id"],
+        "order_item_product_price": ["order_item_product_price", "product_price"],
     }
     for target, candidates in alias_map.items():
         if target not in df.columns:
@@ -320,12 +323,12 @@ def clean_dataset(input_path: Path | None = None, output_dir: Path = PROCESSED_D
         )
     cat_after = int(df["category_name"].nunique(dropna=True)) if "category_name" in df.columns else 0
 
-    # 4. Date parsing and invalid-date audit
+    # 4. Date parsing (handles mixed US/ISO formats seen across DataCo CSV copies)
     invalid_dates: Dict[str, int] = {}
     for col in ("order_date", "shipping_date"):
         if col in df.columns:
             non_null_before = df[col].notna()
-            parsed = pd.to_datetime(df[col], errors="coerce")
+            parsed = pd.to_datetime(df[col], errors="coerce", format="mixed")
             invalid_count = int((non_null_before & parsed.isna()).sum())
             invalid_dates[col] = invalid_count
             df[col] = parsed

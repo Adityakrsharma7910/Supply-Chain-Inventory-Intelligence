@@ -237,6 +237,38 @@ class TestDeliveryKPIs(unittest.TestCase):
         self.assertEqual(kpis["on_time_or_advance_share_pct"], 66.67)
         self.assertEqual(kpis["cancellation_rate_pct"], 25.0)
 
+    def test_real_dataco_latin1_fixture_cleaning(self):
+        """Mimic real Kaggle DataCo CSV: latin-1 bytes, odd columns, mixed dates, non-ASCII."""
+        import tempfile
+        from src.clean_data import clean_dataset
+
+        fixture_path = PROJECT_ROOT / "tests" / "fixtures" / "dataco_latin1_fixture.csv"
+        self.assertTrue(fixture_path.exists())
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            summary = clean_dataset(input_path=fixture_path, output_dir=Path(tmpdir))
+            self.assertEqual(summary["encoding_used"], "latin1")
+            self.assertFalse(summary["is_demo_data"])
+            self.assertEqual(summary["rows_before_cleaning"], 3)
+            self.assertEqual(summary["rows_after_cleaning"], 3)
+            # Both US (1/31/2018 22:56) and ISO (2018-02-02 09:15:00) parsed cleanly!
+            self.assertEqual(summary["invalid_dates_coerced_to_nat"]["order_date"], 0)
+            self.assertEqual(summary["invalid_dates_coerced_to_nat"]["shipping_date"], 1)  # BAD_DATE
+            # Category casing/whitespace normalised ("Camping & Hiking  " + "camping & hiking")
+            self.assertEqual(summary["category_unique_after_std"], 2)
+            # Late rate excludes the 1 Shipping canceled order: 1 late / 2 delivered = 50.0%
+            self.assertEqual(summary["distinct_orders"], 3)
+            self.assertEqual(summary["delivered_orders"], 2)
+            self.assertEqual(summary["canceled_orders"], 1)
+            self.assertEqual(summary["late_delivery_rate_pct"], 50.0)
+            self.assertEqual(summary["cancellation_rate_pct"], 33.33)
+            self.assertEqual(summary["on_time_or_advance_share_pct"], 50.0)
+            # Non-ASCII text preserved cleanly
+            cleaned = pd.read_csv(Path(tmpdir) / "orders_cleaned.csv")
+            self.assertIn("São Paulo", cleaned["customer_city"].tolist())
+            self.assertIn("España", cleaned["customer_country"].tolist())
+            self.assertIn("Café Insulated Mug", cleaned["product_name"].tolist())
+
     def test_powerbi_build_guide_measures_match_dax_library(self):
         import re
 
