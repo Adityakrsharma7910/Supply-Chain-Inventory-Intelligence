@@ -8,6 +8,7 @@ End-to-end supply chain analytics using **Python, SQL, MySQL 8.4, and Power BI**
 
 ---
 
+
 ## 1. Business Objectives
 
 | Area | Key Questions Answered |
