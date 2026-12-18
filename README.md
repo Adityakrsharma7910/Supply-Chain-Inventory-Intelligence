@@ -69,9 +69,9 @@ All KPIs use identical definitions across **Python, SQL, and Power BI DAX**:
 
 | KPI | Formula | Grain / Notes |
 | --- | --- | --- |
-| **Total Sales** | `SUM(sales)` | Order-item grain (`fact_order_items`) |
+| **Total Revenue** *(Gross Sales)* | `SUM(sales)` | Order-item grain (`fact_order_items`) |
 | **Total Profit** | `SUM(profit)` | Order-item grain (`fact_order_items`) |
-| **Profit Margin (%)** | `Total Profit / Total Sales × 100` | Safe divide-by-zero |
+| **Profit Margin (%)** | `Total Profit / Total Revenue × 100` | Safe divide-by-zero |
 | **Delivered Orders** | `COUNT(DISTINCT order_id)` where `delivery_status IN ('Late delivery', 'Advance shipping', 'Shipping on time')` | Order grain (`fact_delivery`) |
 | **Cancelled Orders** | `COUNT(DISTINCT order_id)` where `delivery_status = 'Shipping canceled'` | Excluded from delivered denominator |
 | **Late Delivery Rate (%)** | `Late Orders / Delivered Orders × 100` | Cancelled orders **excluded** |
@@ -161,7 +161,7 @@ python -m unittest tests/test_mysql_integration.py -v
 | Below ROP on latest snapshot | `30` product×warehouse pairs (`18` distinct SKUs, `5` critical) | **SIMULATED** |
 | Simulated POs / late receipt rate | `770` POs (`737` received) / `27.14%` late | **SIMULATED** |
 | Python ↔ SQLite reconciliation | **24 / 24 checks passed** (`0` FK orphans, staging reconciled) | QA Validation |
-| Local unit tests (`unittest`) | **36 passed, 2 skipped** *(live MySQL tests auto-skipped locally; run in CI)* | QA Validation |
+| Local unit tests (`unittest`) | **38 passed, 2 skipped** *(live MySQL tests auto-skipped locally; run in CI)* | QA Validation |
 
 ---
 
@@ -190,7 +190,7 @@ python -m unittest tests/test_mysql_integration.py -v
   - **Design previews (mockups, NOT live Power BI exports):** [`powerbi/screenshots/README.md`](powerbi/screenshots/README.md)
 - **Not yet done (requires Power BI Desktop manually):**
   - Placing visuals & banners on the 5 report pages
-  - Running `validate_dax.dax` → exporting `actual_kpis.csv` → confirming `python src/compare_powerbi_results.py` reports **127 / 127 PASS**
+  - `validate_dax.dax` → exporting `actual_kpis.csv` → confirming `python src/compare_powerbi_results.py` reports **127 / 127 PASS**
   - Saving `powerbi/Supply_Chain_Dashboard.pbix` and capturing live screenshots
 
 Follow the exact numbered steps in [`powerbi/POWER_BI_BUILD_GUIDE.md`](powerbi/POWER_BI_BUILD_GUIDE.md).
