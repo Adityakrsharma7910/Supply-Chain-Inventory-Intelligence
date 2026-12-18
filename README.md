@@ -161,7 +161,7 @@ python -m unittest tests/test_mysql_integration.py -v
 | Below ROP on latest snapshot | `30` product×warehouse pairs (`18` distinct SKUs, `5` critical) | **SIMULATED** |
 | Simulated POs / late receipt rate | `770` POs (`737` received) / `27.14%` late | **SIMULATED** |
 | Python ↔ SQLite reconciliation | **24 / 24 checks passed** (`0` FK orphans, staging reconciled) | QA Validation |
-| Local unit tests (`unittest`) | **21 passed, 2 skipped** *(live MySQL tests auto-skipped locally; run in CI)* | QA Validation |
+| Local unit tests (`unittest`) | **25 passed, 2 skipped** *(live MySQL tests auto-skipped locally; run in CI)* | QA Validation |
 
 ---
 
@@ -179,14 +179,21 @@ python -m unittest tests/test_mysql_integration.py -v
 
 ## 8. Power BI Dashboard Status & Kit
 
-> **Status:** Complete build kit provided — **no binary `.pbix` file is committed** because Power BI Desktop is not installed in this environment. The PNGs in [`powerbi/screenshots/`](powerbi/screenshots/README.md) are **Matplotlib mockups / design previews, NOT live Power BI exports**.
+> **Status: Semantic Model & Verification Kit Committed — `.pbix` & Live Verification Pending.**  
+> Do **not** treat the Power BI dashboard as complete until you open the `.pbip`, build the page visuals, run the DAX diff, and confirm **52 / 52 PASS**.
 
-Follow [`powerbi/POWER_BI_BUILD_GUIDE.md`](powerbi/POWER_BI_BUILD_GUIDE.md) and [`powerbi/dax_measures.dax`](powerbi/dax_measures.dax) to build the 5-page `Supply_Chain_Dashboard.pbix` workbook manually:
-1. **Executive Overview** — Total Sales, Profit, Profit Margin, Distinct Orders, Late Delivery Rate, Sales Trend
-2. **Sales Analysis** — Category, Region, Monthly Sales & Profit, Top Products, Discount vs Profit
-3. **Delivery Performance** — Delivered, Late, On-Time/Advance Share, Cancellation Rate, Mode & Region Breakdown
-4. **Inventory Intelligence (`SIMULATED DEMO DATA`)** — Closing Stock, Inventory Value, ROP, Critical Items, Stockouts
-5. **Supplier & Procurement (`SIMULATED DEMO DATA`)** — Total POs, Supplier On-Time Rate, Lead Time, PO Status
+- **Committed (automated & plain-text):**
+  - **PBIP + TMDL semantic model:** [`powerbi/Supply_Chain_Dashboard.pbip`](powerbi/Supply_Chain_Dashboard.pbip) (`11` tables including `DimDate` marked `dataCategory: Time`, `DataFolderPath` Power Query parameter, `14` single-direction `1:*` relationships, `43` formatted measures with display folders in `_Measures.tmdl`)
+  - **Minimal 5-page report shell:** `powerbi/Supply_Chain_Dashboard.Report/` (5 named pages ready for visuals; no risky unverified visual container JSON)
+  - **Audited DAX library:** [`powerbi/dax_measures.dax`](powerbi/dax_measures.dax) (display folders, format strings, `[SIM]` prefixes, safe `DIVIDE()`, cancelled orders excluded from Late Delivery Rate)
+  - **Verification kit:** `src/export_expected_kpis.py` → [`powerbi/verification/expected_kpis.csv`](powerbi/verification/expected_kpis.csv) (`52` rows), [`powerbi/verification/validate_dax.dax`](powerbi/verification/validate_dax.dax), `src/compare_powerbi_results.py`, and [`powerbi/verification/CHECKLIST.md`](powerbi/verification/CHECKLIST.md)
+  - **Design previews (mockups, NOT live Power BI exports):** [`powerbi/screenshots/README.md`](powerbi/screenshots/README.md)
+- **Not yet done (requires Power BI Desktop manually):**
+  - Placing visuals & banners on the 5 report pages
+  - Refreshing & executing `validate_dax.dax` → `actual_kpis.csv` → `python src/compare_powerbi_results.py`
+  - Saving `powerbi/Supply_Chain_Dashboard.pbix` and capturing live screenshots
+
+Follow the exact numbered steps in [`powerbi/POWER_BI_BUILD_GUIDE.md`](powerbi/POWER_BI_BUILD_GUIDE.md).
 
 ---
 
