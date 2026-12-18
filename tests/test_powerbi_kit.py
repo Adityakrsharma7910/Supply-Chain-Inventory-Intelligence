@@ -216,6 +216,66 @@ class TestPowerBIVerificationKit(unittest.TestCase):
             with self.assertRaises(ValueError):
                 compute_expected_kpis(tmp)
 
+    def test_export_expected_kpis_rejects_null_contexts_dups_and_multi_snapshot(self):
+        from src.export_expected_kpis import compute_expected_kpis
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            pd.DataFrame(
+                [
+                    {"order_item_id": 1, "order_id": 10, "product_id": 100, "order_date_only": "2026-01-15", "order_region": None, "sales": 100.0, "profit": 20.0, "order_item_discount": 0.0},
+                    {"order_item_id": 2, "order_id": 11, "product_id": 100, "order_date_only": "2026-01-16", "order_region": "ValidRegion", "sales": 50.0, "profit": 10.0, "order_item_discount": 0.0},
+                ]
+            ).to_csv(tmp / "fact_order_items.csv", index=False)
+            pd.DataFrame(
+                [
+                    {"order_id": 10, "order_date": "2026-01-15", "order_region": None, "shipping_mode": None, "is_delivered": 1, "is_canceled": 0, "is_late": 0, "is_on_time_or_advance": 1},
+                    {"order_id": 11, "order_date": "2026-01-16", "order_region": "ValidRegion", "shipping_mode": "Ground", "is_delivered": 1, "is_canceled": 0, "is_late": 1, "is_on_time_or_advance": 0},
+                ]
+            ).to_csv(tmp / "fact_delivery.csv", index=False)
+            pd.DataFrame([{"product_id": 100, "category_name": None}]).to_csv(tmp / "dim_product.csv", index=False)
+            pd.DataFrame([{"date": "2026-01-15", "year_month": "2026-01"}, {"date": "2026-01-16", "year_month": None}]).to_csv(tmp / "dim_date.csv", index=False)
+            pd.DataFrame(
+                [{"date": "2026-01-16", "product_id": 100, "warehouse_id": "WH-1", "closing_stock": 10, "reorder_point": 5, "unit_cost_assumption": 5.0}]
+            ).to_csv(tmp / "sim_inventory_latest_snapshot.csv", index=False)
+            # Include one Open PO — must be excluded from Supplier On-Time Rate denominator!
+            pd.DataFrame(
+                [
+                    {"po_id": "PO-1", "supplier_id": "SUP-A", "status": "Received", "is_late_receipt": 0, "purchase_value_assumed": 50.0},
+                    {"po_id": "PO-2", "supplier_id": "SUP-A", "status": "Received", "is_late_receipt": 1, "purchase_value_assumed": 50.0},
+                    {"po_id": "PO-3", "supplier_id": "SUP-A", "status": "Open", "is_late_receipt": None, "purchase_value_assumed": 50.0},
+                ]
+            ).to_csv(tmp / "sim_purchase_orders.csv", index=False)
+            pd.DataFrame([{"supplier_id": "SUP-A", "assumed_lead_time_days": 6}]).to_csv(tmp / "sim_suppliers.csv", index=False)
+
+            df_out, _ = compute_expected_kpis(tmp)
+            # Missing/null labels must NOT produce "=nan" or "=None" filter contexts
+            self.assertFalse(df_out["filter_context"].str.lower().str.contains("=nan|=none").any())
+            # Supplier On-Time Rate = 1 on-time / 2 received = 0.5 (Open PO excluded!)
+            lookup = dict(zip(zip(df_out["measure"], df_out["filter_context"]), df_out["expected_value"]))
+            self.assertEqual(lookup[("[SIM] Received POs", "supplier_id=SUP-A")], 2.0)
+            self.assertEqual(lookup[("[SIM] Supplier On-Time Rate", "supplier_id=SUP-A")], 0.5)
+
+            # Multi-date latest snapshot MUST raise ValueError
+            pd.DataFrame(
+                [
+                    {"date": "2026-01-15", "product_id": 100, "warehouse_id": "WH-1", "closing_stock": 10, "reorder_point": 5, "unit_cost_assumption": 5.0},
+                    {"date": "2026-01-16", "product_id": 101, "warehouse_id": "WH-1", "closing_stock": 10, "reorder_point": 5, "unit_cost_assumption": 5.0},
+                ]
+            ).to_csv(tmp / "sim_inventory_latest_snapshot.csv", index=False)
+            with self.assertRaises(ValueError):
+                compute_expected_kpis(tmp)
+
+            # Restore single snapshot date, then inject duplicate key in dim_product -> ValueError
+            pd.DataFrame(
+                [{"date": "2026-01-16", "product_id": 100, "warehouse_id": "WH-1", "closing_stock": 10, "reorder_point": 5, "unit_cost_assumption": 5.0}]
+            ).to_csv(tmp / "sim_inventory_latest_snapshot.csv", index=False)
+            pd.DataFrame(
+                [{"product_id": 100, "category_name": "A"}, {"product_id": 100, "category_name": "B"}]
+            ).to_csv(tmp / "dim_product.csv", index=False)
+            with self.assertRaises(ValueError):
+                compute_expected_kpis(tmp)
+
     def test_compare_powerbi_results_pass_fail_missing_and_brackets(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)

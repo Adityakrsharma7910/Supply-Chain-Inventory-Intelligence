@@ -1,7 +1,7 @@
 # Power BI Desktop Build Guide (`Supply_Chain_Dashboard.pbip` → `.pbix`)
 
 > **Honest Status:**  
-> This repository commits the **PBIP project**, **TMDL semantic model** (`11` tables, `14` single-direction `1:*` relationships, `43` formatted DAX measures, portable `DataFolderPath` parameter), a minimal **5-page report shell**, and a **127-row dynamic KPI verification kit**.  
+> This repository commits the **PBIP project**, **TMDL semantic model** (`11` tables, `14` single-direction `1:*` relationships, `43` formatted DAX measures, portable `DataFolderPath` parameter), a minimal **5-page report shell**, and a **dynamic KPI verification kit** (`127` rows on the committed demo dataset; adjusts automatically when real data is loaded).  
 > Visual placement, live refresh, Power BI DAX validation, `.pbix` creation, and genuine screenshots remain **manual** because Power BI Desktop is not installed in this automated environment. Images in [`screenshots/`](screenshots/README.md) are **Matplotlib design previews (mockups), NOT live Power BI exports**.
 
 ---
@@ -58,7 +58,7 @@
 
 ## 7. Run the DAX Validation Query
 1. Open **DAX query view** inside Power BI Desktop (or connect **DAX Studio**).
-2. Open and run **`powerbi/verification/validate_dax.dax`** (auto-generated with **127** dynamic rows covering Overall + every Region, Category, Shipping Mode, Month, and Supplier).
+2. Open and run **`powerbi/verification/validate_dax.dax`** (auto-generated dynamically to cover Overall + every Region, Category, Shipping Mode, Month, and Supplier — `127` rows on the committed demo run).
 
 ## 8. Export `actual_kpis.csv`
 1. Export the query result table to **`powerbi/verification/actual_kpis.csv`**.
@@ -69,8 +69,8 @@
 python src/export_expected_kpis.py
 python src/compare_powerbi_results.py
 ```
-Expected when everything matches (tolerance `0.01`):
-`Summary: 127 PASS, 0 FAIL, 0 MISSING, 0 UNEXPECTED, 0 DUPLICATE, 0 INVALID`
+Expected when everything matches (tolerance `0.01`; row count matches your exported dataset — `127` on the committed demo run):
+`Summary: <N> PASS, 0 FAIL, 0 MISSING, 0 UNEXPECTED, 0 DUPLICATE, 0 INVALID`
 
 ## 10. Resolve Any Failures
 - **`FAIL`:** Check slicer/relationship direction, `DataFolderPath` freshness (re-run `src/run_pipeline.py`), or ensure you didn't sum `FactInventoryDaily[closing_stock]` instead of `FactInventoryLatestSnapshot`.
