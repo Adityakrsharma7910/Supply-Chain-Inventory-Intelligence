@@ -1,0 +1,141 @@
+table FactOrderItems
+	lineageTag: ed67ce15-b1bb-58d9-a770-66193480e53a
+
+	column order_item_id
+		dataType: int64
+		isKey
+		isHidden
+		lineageTag: 3620ba90-91a4-5b9f-974b-74b95545ee12
+		summarizeBy: none
+		sourceColumn: order_item_id
+
+	column order_id
+		dataType: int64
+		lineageTag: efd4492f-124f-5319-bbd7-dfb6e4a3c949
+		summarizeBy: none
+		sourceColumn: order_id
+
+	column order_date
+		dataType: dateTime
+		lineageTag: 58b495e6-28dc-5d16-bb9d-04d3b5b21192
+		summarizeBy: none
+		sourceColumn: order_date
+		formatString: yyyy-mm-dd
+
+	column order_date_only
+		dataType: dateTime
+		isHidden
+		lineageTag: d6c97c90-6ce3-590e-8a0c-c08f8e66696f
+		summarizeBy: none
+		sourceColumn: order_date_only
+		formatString: yyyy-mm-dd
+
+	column product_id
+		dataType: int64
+		isHidden
+		lineageTag: ada94d41-57a4-5202-8001-9adb10fea88a
+		summarizeBy: none
+		sourceColumn: product_id
+
+	column category_id
+		dataType: int64
+		isHidden
+		lineageTag: 32f6ebe9-9daa-55af-9f44-cf4fe1931341
+		summarizeBy: none
+		sourceColumn: category_id
+
+	column customer_id
+		dataType: int64
+		isHidden
+		lineageTag: 522afcbb-c577-54cd-b0eb-6a19fde8e342
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column market
+		dataType: string
+		lineageTag: 806ca366-e78f-5f71-9ce4-441df65434bf
+		summarizeBy: none
+		sourceColumn: market
+
+	column order_region
+		dataType: string
+		lineageTag: f12f4a02-7c20-597c-bc75-8b277bca0ab9
+		summarizeBy: none
+		sourceColumn: order_region
+
+	column order_country
+		dataType: string
+		lineageTag: fbbd7d17-dc31-5883-b8b8-a129f666c1e9
+		summarizeBy: none
+		sourceColumn: order_country
+
+	column shipping_mode
+		dataType: string
+		lineageTag: 9c97d73b-0f28-5dc8-959c-4fcb903183fd
+		summarizeBy: none
+		sourceColumn: shipping_mode
+
+	column order_status
+		dataType: string
+		lineageTag: 781345b9-06a4-52a5-97b8-6c96ce273b94
+		summarizeBy: none
+		sourceColumn: order_status
+
+	column order_item_quantity
+		dataType: int64
+		lineageTag: 15f7b016-0aea-5620-bd49-7b09a68a0007
+		summarizeBy: none
+		sourceColumn: order_item_quantity
+
+	column order_item_product_price
+		dataType: double
+		lineageTag: e2587fd3-ac5b-5aa1-8af1-12914b4efc16
+		summarizeBy: none
+		sourceColumn: order_item_product_price
+
+	column order_item_discount
+		dataType: double
+		lineageTag: a7e39d19-2f53-53bc-b731-9d18d6a933af
+		summarizeBy: none
+		sourceColumn: order_item_discount
+
+	column order_item_discount_rate
+		dataType: double
+		lineageTag: 8e9b25f1-7a4d-5a20-b1b5-9ed384d3e2cc
+		summarizeBy: none
+		sourceColumn: order_item_discount_rate
+
+	column sales
+		dataType: double
+		lineageTag: 012a13e0-bf04-5707-ac4e-4bb2f3a9f512
+		summarizeBy: none
+		sourceColumn: sales
+
+	column order_item_total
+		dataType: double
+		lineageTag: 1c55e21e-8648-5d61-a739-48b592cab2bc
+		summarizeBy: none
+		sourceColumn: order_item_total
+
+	column profit
+		dataType: double
+		lineageTag: b38d1e92-c9a2-58f6-88d3-280852dfd3d0
+		summarizeBy: none
+		sourceColumn: profit
+
+	column is_demo_data
+		dataType: int64
+		isHidden
+		lineageTag: cfbbea18-6f3f-5294-ad37-9dcbc76751c1
+		summarizeBy: none
+		sourceColumn: is_demo_data
+
+	partition FactOrderItems = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(DataFolderPath & "\fact_order_items.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+			    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+			    ChangedTypes = Table.TransformColumnTypes(PromotedHeaders, {{"order_item_id", Int64.Type}, {"order_id", Int64.Type}, {"order_date", type datetime}, {"order_date_only", type date}, {"product_id", Int64.Type}, {"category_id", Int64.Type}, {"customer_id", Int64.Type}, {"market", type text}, {"order_region", type text}, {"order_country", type text}, {"shipping_mode", type text}, {"order_status", type text}, {"order_item_quantity", Int64.Type}, {"order_item_product_price", type number}, {"order_item_discount", type number}, {"order_item_discount_rate", type number}, {"sales", type number}, {"order_item_total", type number}, {"profit", type number}, {"is_demo_data", Int64.Type}})
+			in
+			    ChangedTypes

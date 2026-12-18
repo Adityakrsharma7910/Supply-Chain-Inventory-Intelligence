@@ -1,0 +1,431 @@
+table _Measures
+	lineageTag: b0289768-8727-568d-8d17-440f507098ff
+
+	measure 'Total Revenue' =
+			```
+			SUM(FactOrderItems[sales])
+			```
+		formatString: $#,0.00
+		displayFolder: 01 Sales & Profitability
+		lineageTag: da1f2485-3454-51f7-a230-8ede95fa38bc
+
+	measure 'Total Net Sales' =
+			```
+			SUM(FactOrderItems[order_item_total])
+			```
+		formatString: $#,0.00
+		displayFolder: 01 Sales & Profitability
+		lineageTag: 091dd494-2c08-5edc-be9b-c911f5e2a8ed
+
+	measure 'Total Profit' =
+			```
+			SUM(FactOrderItems[profit])
+			```
+		formatString: $#,0.00
+		displayFolder: 01 Sales & Profitability
+		lineageTag: 2f3615f1-7910-5fd1-9e25-81e0d3a3b6fb
+
+	measure 'Total Discount Amount' =
+			```
+			SUM(FactOrderItems[order_item_discount])
+			```
+		formatString: $#,0.00
+		displayFolder: 01 Sales & Profitability
+		lineageTag: 00303379-1cee-5d10-8480-8b216c99d8bb
+
+	measure 'Total Units Ordered' =
+			```
+			SUM(FactOrderItems[order_item_quantity])
+			```
+		formatString: #,0
+		displayFolder: 01 Sales & Profitability
+		lineageTag: 17b8365d-0b4e-5b31-8388-8f69157f0028
+
+	measure 'Distinct Orders' =
+			```
+			DISTINCTCOUNT(FactOrderItems[order_id])
+			```
+		formatString: #,0
+		displayFolder: 01 Sales & Profitability
+		lineageTag: 3167677d-33bb-5cc8-bf94-d6710ac73d54
+
+	measure 'Order Item Count' =
+			```
+			DISTINCTCOUNT(FactOrderItems[order_item_id])
+			```
+		formatString: #,0
+		displayFolder: 01 Sales & Profitability
+		lineageTag: aa647502-4fee-5d2d-b856-093cff1d33e9
+
+	measure 'Avg Items Per Order' =
+			```
+			DIVIDE([Order Item Count], [Distinct Orders], 0)
+			```
+		formatString: 0.00
+		displayFolder: 01 Sales & Profitability
+		lineageTag: dbf20ffa-45f5-593c-955c-b20f9dea9ccb
+
+	measure 'Avg Order Value' =
+			```
+			DIVIDE([Total Revenue], [Distinct Orders], 0)
+			```
+		formatString: $#,0.00
+		displayFolder: 01 Sales & Profitability
+		lineageTag: 6efdaad5-7056-54ea-b226-2d7bb320f6ec
+
+	measure 'Profit Margin' =
+			```
+			DIVIDE([Total Profit], [Total Revenue], 0)
+			```
+		formatString: 0.00%
+		displayFolder: 01 Sales & Profitability
+		lineageTag: 9c0f0855-c4cc-5d37-9abd-b90b445a674f
+
+	measure 'MoM Revenue' =
+			```
+			VAR PrevMonth =
+			    CALCULATE(
+			        [Total Revenue],
+			        DATEADD(DimDate[date], -1, MONTH)
+			    )
+			RETURN
+			    DIVIDE([Total Revenue] - PrevMonth, PrevMonth, BLANK())
+			```
+		formatString: 0.00%
+		displayFolder: 01 Sales & Profitability
+		lineageTag: ce2b2392-e8af-570b-95dc-4ed73b68f799
+
+	measure 'Total Orders (Delivery)' =
+			```
+			DISTINCTCOUNT(FactDelivery[order_id])
+			```
+		formatString: #,0
+		displayFolder: 02 Delivery Performance
+		lineageTag: 80845cbc-a64a-5f89-bbfa-fed66e35456c
+
+	measure 'Delivered Orders' =
+			```
+			CALCULATE(
+			    DISTINCTCOUNT(FactDelivery[order_id]),
+			    FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
+			)
+			```
+		formatString: #,0
+		displayFolder: 02 Delivery Performance
+		lineageTag: ac88d1d0-6796-532d-ba67-9a58f06ce6e4
+
+	measure 'Cancelled Orders' =
+			```
+			CALCULATE(
+			    DISTINCTCOUNT(FactDelivery[order_id]),
+			    FactDelivery[delivery_status] = "Shipping canceled"
+			)
+			```
+		formatString: #,0
+		displayFolder: 02 Delivery Performance
+		lineageTag: 9ebb7407-3765-5403-a744-4b59f096a65d
+
+	measure 'Late Orders' =
+			```
+			CALCULATE(
+			    DISTINCTCOUNT(FactDelivery[order_id]),
+			    FactDelivery[delivery_status] = "Late delivery"
+			)
+			```
+		formatString: #,0
+		displayFolder: 02 Delivery Performance
+		lineageTag: 36fe7d7a-095a-5760-81e9-944656247243
+
+	measure 'On-Time Orders' =
+			```
+			CALCULATE(
+			    DISTINCTCOUNT(FactDelivery[order_id]),
+			    FactDelivery[delivery_status] = "Shipping on time"
+			)
+			```
+		formatString: #,0
+		displayFolder: 02 Delivery Performance
+		lineageTag: 6048a3d2-8046-5dda-bdfd-dd9bdf876741
+
+	measure 'Advance Orders' =
+			```
+			CALCULATE(
+			    DISTINCTCOUNT(FactDelivery[order_id]),
+			    FactDelivery[delivery_status] = "Advance shipping"
+			)
+			```
+		formatString: #,0
+		displayFolder: 02 Delivery Performance
+		lineageTag: 9a06c71e-d676-5aab-9ef8-252779c6875a
+
+	measure 'On-Time or Advance Orders' =
+			```
+			[On-Time Orders] + [Advance Orders]
+			```
+		formatString: #,0
+		displayFolder: 02 Delivery Performance
+		lineageTag: d154a4d7-3dcf-5f73-ae86-525489d80179
+
+	measure 'Late Delivery Rate' =
+			```
+			DIVIDE([Late Orders], [Delivered Orders], 0)
+			```
+		formatString: 0.00%
+		displayFolder: 02 Delivery Performance
+		lineageTag: d97dd32c-3d29-5908-a85e-96ef7b0ead1e
+
+	measure 'Cancellation Rate' =
+			```
+			DIVIDE([Cancelled Orders], [Total Orders (Delivery)], 0)
+			```
+		formatString: 0.00%
+		displayFolder: 02 Delivery Performance
+		lineageTag: 1b1b4441-8bbd-5c31-bcbb-dc4a70ab68d9
+
+	measure 'On-Time or Advance Share' =
+			```
+			DIVIDE([On-Time Orders] + [Advance Orders], [Delivered Orders], 0)
+			```
+		formatString: 0.00%
+		displayFolder: 02 Delivery Performance
+		lineageTag: b4ed1437-97e5-5918-8905-56baa5c1db6a
+
+	measure 'Avg Actual Shipping Days (Delivered)' =
+			```
+			CALCULATE(
+			    AVERAGE(FactDelivery[days_for_shipping_real]),
+			    FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
+			)
+			```
+		formatString: 0.00
+		displayFolder: 02 Delivery Performance
+		lineageTag: e2abe5d4-1cfa-5930-b7d7-367f0126bee3
+
+	measure 'Avg Scheduled Shipping Days (Delivered)' =
+			```
+			CALCULATE(
+			    AVERAGE(FactDelivery[days_for_shipment_scheduled]),
+			    FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
+			)
+			```
+		formatString: 0.00
+		displayFolder: 02 Delivery Performance
+		lineageTag: ef6aa4b3-89f3-546f-bb46-d7e0da06c2b2
+
+	measure 'Avg Shipping Delay Days (Delivered)' =
+			```
+			CALCULATE(
+			    AVERAGE(FactDelivery[shipping_delay_days]),
+			    FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
+			)
+			```
+		formatString: 0.00
+		displayFolder: 02 Delivery Performance
+		lineageTag: 7eeaef00-b251-5d76-8ce2-96faecfeddba
+
+	measure '[SIM] Available Stock' =
+			```
+			SUM(FactInventoryLatestSnapshot[closing_stock])
+			```
+		formatString: #,0
+		displayFolder: 03 [SIM] Inventory
+		lineageTag: 6a13ce70-1d48-53b6-80c6-b647c292f293
+
+	measure '[SIM] Inventory Value (Assumed Cost)' =
+			```
+			SUMX(
+			    FactInventoryLatestSnapshot,
+			    FactInventoryLatestSnapshot[closing_stock]
+			        * FactInventoryLatestSnapshot[unit_cost_assumption]
+			)
+			```
+		formatString: $#,0.00
+		displayFolder: 03 [SIM] Inventory
+		lineageTag: 2d780ff1-d89f-5764-9199-bd8c64af3cb8
+
+	measure '[SIM] Product-Warehouse Pairs Below ROP' =
+			```
+			CALCULATE(
+			    COUNTROWS(FactInventoryLatestSnapshot),
+			    FactInventoryLatestSnapshot[closing_stock] <= FactInventoryLatestSnapshot[reorder_point]
+			)
+			```
+		formatString: #,0
+		displayFolder: 03 [SIM] Inventory
+		lineageTag: 27ae5e03-2771-56f4-983b-9fbc84d2ea0d
+
+	measure '[SIM] Distinct Products Below ROP' =
+			```
+			CALCULATE(
+			    DISTINCTCOUNT(FactInventoryLatestSnapshot[product_id]),
+			    FILTER(
+			        FactInventoryLatestSnapshot,
+			        FactInventoryLatestSnapshot[closing_stock] <= FactInventoryLatestSnapshot[reorder_point]
+			    )
+			)
+			```
+		formatString: #,0
+		displayFolder: 03 [SIM] Inventory
+		lineageTag: 14314d17-7f12-57d7-932c-5e184932286d
+
+	measure '[SIM] Critical or Stockout Pairs' =
+			```
+			CALCULATE(
+			    COUNTROWS(FactInventoryLatestSnapshot),
+			    FactInventoryLatestSnapshot[stock_status] IN { "Critical", "Stockout" }
+			)
+			```
+		formatString: #,0
+		displayFolder: 03 [SIM] Inventory
+		lineageTag: 20eeacf9-cda8-534e-9af1-c7350d9bd7cc
+
+	measure '[SIM] Excess Stock Pairs' =
+			```
+			CALCULATE(
+			    COUNTROWS(FactInventoryLatestSnapshot),
+			    FactInventoryLatestSnapshot[stock_status] = "Excess"
+			)
+			```
+		formatString: #,0
+		displayFolder: 03 [SIM] Inventory
+		lineageTag: 0d72170a-b3d3-5c3d-a1fe-48d6ae2e0f3e
+
+	measure '[SIM] Avg Days of Cover' =
+			```
+			AVERAGEX(
+			    FactInventoryLatestSnapshot,
+			    DIVIDE(
+			        FactInventoryLatestSnapshot[closing_stock],
+			        FactInventoryLatestSnapshot[avg_daily_demand],
+			        BLANK()
+			    )
+			)
+			```
+		formatString: 0.00
+		displayFolder: 03 [SIM] Inventory
+		lineageTag: 026bb11e-0e17-5e59-9d8f-8464c9b236b2
+
+	measure '[SIM] Stockout Events' =
+			```
+			SUM(FactInventoryDaily[stockout_flag])
+			```
+		formatString: #,0
+		displayFolder: 03 [SIM] Inventory
+		lineageTag: 14ac4cf2-3cc3-580b-9731-57596bffe291
+
+	measure '[SIM] Unfulfilled Demand Units' =
+			```
+			SUM(FactInventoryDaily[unfulfilled_demand])
+			```
+		formatString: #,0
+		displayFolder: 03 [SIM] Inventory
+		lineageTag: 42bf08ec-ad9d-5ded-bf05-2feac7f80e06
+
+	measure '[SIM] Synthetic Suppliers' =
+			```
+			DISTINCTCOUNT(DimSupplier[supplier_id])
+			```
+		formatString: #,0
+		displayFolder: 04 [SIM] Supplier & Procurement
+		lineageTag: cb956351-9659-5829-bced-cfb7110317c2
+
+	measure '[SIM] Total POs' =
+			```
+			DISTINCTCOUNT(FactPurchaseOrders[po_id])
+			```
+		formatString: #,0
+		displayFolder: 04 [SIM] Supplier & Procurement
+		lineageTag: e2e97e44-fba3-5390-8841-0b3acc86f98e
+
+	measure '[SIM] Received POs' =
+			```
+			CALCULATE(
+			    DISTINCTCOUNT(FactPurchaseOrders[po_id]),
+			    FactPurchaseOrders[status] = "Received"
+			)
+			```
+		formatString: #,0
+		displayFolder: 04 [SIM] Supplier & Procurement
+		lineageTag: ea6236d4-20ca-591a-9f2b-aca021c73174
+
+	measure '[SIM] Late Received POs' =
+			```
+			CALCULATE(
+			    DISTINCTCOUNT(FactPurchaseOrders[po_id]),
+			    FactPurchaseOrders[status] = "Received",
+			    FactPurchaseOrders[is_late_receipt] = 1
+			)
+			```
+		formatString: #,0
+		displayFolder: 04 [SIM] Supplier & Procurement
+		lineageTag: 0ef28f3c-7730-52df-945b-fc4567fbb068
+
+	measure '[SIM] On-Time Received POs' =
+			```
+			CALCULATE(
+			    DISTINCTCOUNT(FactPurchaseOrders[po_id]),
+			    FactPurchaseOrders[status] = "Received",
+			    FactPurchaseOrders[is_late_receipt] = 0
+			)
+			```
+		formatString: #,0
+		displayFolder: 04 [SIM] Supplier & Procurement
+		lineageTag: 1c1b990b-9f82-5d58-aec5-11171c5cc2c5
+
+	measure '[SIM] Late Receipt Rate' =
+			```
+			DIVIDE([SIM] Late Received POs, [SIM] Received POs, 0)
+			```
+		formatString: 0.00%
+		displayFolder: 04 [SIM] Supplier & Procurement
+		lineageTag: 80f776a4-94bf-53bc-8fb3-99acd0b57f90
+
+	measure '[SIM] Supplier On-Time Rate' =
+			```
+			DIVIDE([SIM] On-Time Received POs, [SIM] Received POs, 0)
+			```
+		formatString: 0.00%
+		displayFolder: 04 [SIM] Supplier & Procurement
+		lineageTag: 45d75a10-9d57-571d-9bbf-9e2a4bff63a8
+
+	measure '[SIM] Avg Assumed Lead Time' =
+			```
+			AVERAGE(DimSupplier[assumed_lead_time_days])
+			```
+		formatString: 0.00
+		displayFolder: 04 [SIM] Supplier & Procurement
+		lineageTag: 0e773260-58ce-5d93-a958-1388dcef6393
+
+	measure '[SIM] Avg PO Receipt Delay' =
+			```
+			CALCULATE(
+			    AVERAGE(FactPurchaseOrders[receipt_delay_days]),
+			    FactPurchaseOrders[status] = "Received"
+			)
+			```
+		formatString: 0.00
+		displayFolder: 04 [SIM] Supplier & Procurement
+		lineageTag: 4e815b8c-b334-5d6d-bc9c-dd0551106d89
+
+	measure '[SIM] Total PO Value (Assumed Cost)' =
+			```
+			SUM(FactPurchaseOrders[purchase_value_assumed])
+			```
+		formatString: $#,0.00
+		displayFolder: 04 [SIM] Supplier & Procurement
+		lineageTag: 852323b1-1104-5f37-8106-c73117658cce
+
+	column Placeholder
+		dataType: string
+		isHidden
+		lineageTag: 8a4aca8f-0b1e-5b0e-a5bc-a23593b8c62f
+		summarizeBy: none
+		sourceColumn: Placeholder
+
+	partition _Measures = m
+		mode: import
+		source =
+			let
+			    Source = #table(type table [Placeholder = text], {{"measures"}})
+			in
+			    Source

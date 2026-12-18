@@ -1,0 +1,69 @@
+relationship rel_foi_date
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactOrderItems.order_date_only
+	toColumn: DimDate.date
+
+relationship rel_fd_date
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactDelivery.order_date
+	toColumn: DimDate.date
+
+relationship rel_fid_date
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactInventoryDaily.date
+	toColumn: DimDate.date
+
+relationship rel_fpo_date
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactPurchaseOrders.order_date
+	toColumn: DimDate.date
+
+relationship rel_foi_product
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactOrderItems.product_id
+	toColumn: DimProduct.product_id
+
+relationship rel_fid_product
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactInventoryDaily.product_id
+	toColumn: DimProduct.product_id
+
+relationship rel_fils_product
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactInventoryLatestSnapshot.product_id
+	toColumn: DimProduct.product_id
+
+relationship rel_fpo_product
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactPurchaseOrders.product_id
+	toColumn: DimProduct.product_id
+
+relationship rel_foi_customer
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactOrderItems.customer_id
+	toColumn: DimCustomer.customer_id
+
+relationship rel_fd_customer
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactDelivery.customer_id
+	toColumn: DimCustomer.customer_id
+
+relationship rel_fpo_supplier
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactPurchaseOrders.supplier_id
+	toColumn: DimSupplier.supplier_id
+
+relationship rel_fid_warehouse
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactInventoryDaily.warehouse_id
+	toColumn: DimWarehouse.warehouse_id
+
+relationship rel_fils_warehouse
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactInventoryLatestSnapshot.warehouse_id
+	toColumn: DimWarehouse.warehouse_id
+
+relationship rel_fpo_warehouse
+	crossFilteringBehavior: oneDirection
+	fromColumn: FactPurchaseOrders.warehouse_id
+	toColumn: DimWarehouse.warehouse_id

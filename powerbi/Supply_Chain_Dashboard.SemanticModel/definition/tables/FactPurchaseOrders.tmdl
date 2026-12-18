@@ -1,0 +1,104 @@
+table FactPurchaseOrders
+	lineageTag: cee1d6b5-3c69-5d06-afe6-373e0970fa52
+
+	column po_id
+		dataType: string
+		isKey
+		lineageTag: fa516eb7-7270-5e43-a964-756ba779c44f
+		summarizeBy: none
+		sourceColumn: po_id
+
+	column supplier_id
+		dataType: string
+		isHidden
+		lineageTag: 54181382-2142-5525-b86f-3b104879b4da
+		summarizeBy: none
+		sourceColumn: supplier_id
+
+	column product_id
+		dataType: int64
+		isHidden
+		lineageTag: 70bb5844-f0e8-5552-be93-e8c898b24063
+		summarizeBy: none
+		sourceColumn: product_id
+
+	column warehouse_id
+		dataType: string
+		isHidden
+		lineageTag: ecc0ade6-660b-5c42-8c7b-8d76054a803c
+		summarizeBy: none
+		sourceColumn: warehouse_id
+
+	column order_date
+		dataType: dateTime
+		lineageTag: 0411a294-3eae-5a10-b704-0254bcbe38b0
+		summarizeBy: none
+		sourceColumn: order_date
+		formatString: yyyy-mm-dd
+
+	column expected_receipt_date
+		dataType: dateTime
+		lineageTag: 567c9f58-a9c2-5f4e-80ce-9a4d6a8d8e13
+		summarizeBy: none
+		sourceColumn: expected_receipt_date
+		formatString: yyyy-mm-dd
+
+	column received_date
+		dataType: dateTime
+		lineageTag: 6f0b99c0-ff4d-5e64-b4f0-803784929928
+		summarizeBy: none
+		sourceColumn: received_date
+		formatString: yyyy-mm-dd
+
+	column receipt_delay_days
+		dataType: double
+		lineageTag: 0239d312-d774-5818-b00e-73782d668258
+		summarizeBy: none
+		sourceColumn: receipt_delay_days
+
+	column is_late_receipt
+		dataType: int64
+		lineageTag: c5c967a5-b869-5f70-be64-d38d6402694e
+		summarizeBy: none
+		sourceColumn: is_late_receipt
+
+	column quantity
+		dataType: int64
+		lineageTag: 2bd96aa5-619f-5063-890a-0b276d44bcdd
+		summarizeBy: none
+		sourceColumn: quantity
+
+	column unit_cost_assumption
+		dataType: double
+		lineageTag: c7d8c243-611f-550f-a5db-4d0eae0f04e5
+		summarizeBy: none
+		sourceColumn: unit_cost_assumption
+
+	column purchase_value_assumed
+		dataType: double
+		lineageTag: 7a7c38b8-4d94-51bd-a8c3-d6457db51926
+		summarizeBy: none
+		sourceColumn: purchase_value_assumed
+
+	column status
+		dataType: string
+		lineageTag: 43ca0828-9b5a-5ef3-a8e8-bb8ca94d4233
+		summarizeBy: none
+		sourceColumn: status
+
+	column is_simulated
+		dataType: int64
+		isHidden
+		lineageTag: 07ab18d4-ce2a-5403-9241-94616caf2673
+		summarizeBy: none
+		sourceColumn: is_simulated
+
+	partition FactPurchaseOrders = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(DataFolderPath & "\sim_purchase_orders.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+			    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+			    ChangedTypes = Table.TransformColumnTypes(PromotedHeaders, {{"po_id", type text}, {"supplier_id", type text}, {"product_id", Int64.Type}, {"warehouse_id", type text}, {"order_date", type date}, {"expected_receipt_date", type date}, {"received_date", type date}, {"receipt_delay_days", type number}, {"is_late_receipt", Int64.Type}, {"quantity", Int64.Type}, {"unit_cost_assumption", type number}, {"purchase_value_assumed", type number}, {"status", type text}, {"is_simulated", Int64.Type}})
+			in
+			    ChangedTypes

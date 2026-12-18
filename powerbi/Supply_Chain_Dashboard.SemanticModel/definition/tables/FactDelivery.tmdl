@@ -1,0 +1,125 @@
+table FactDelivery
+	lineageTag: 434e879a-8ae4-59be-8421-818f0fc4fd76
+
+	column order_id
+		dataType: int64
+		isKey
+		lineageTag: 306953fc-7611-5d75-81ef-d847562d86f3
+		summarizeBy: none
+		sourceColumn: order_id
+
+	column order_date
+		dataType: dateTime
+		lineageTag: 8234a479-941a-5159-a125-d8ad4dcacf29
+		summarizeBy: none
+		sourceColumn: order_date
+		formatString: yyyy-mm-dd
+
+	column shipping_date
+		dataType: dateTime
+		lineageTag: b4c01dd6-b0ba-5dde-884c-43746d723ca0
+		summarizeBy: none
+		sourceColumn: shipping_date
+		formatString: yyyy-mm-dd
+
+	column customer_id
+		dataType: int64
+		isHidden
+		lineageTag: 4a5ce143-b578-5f9e-aaba-04748d06703e
+		summarizeBy: none
+		sourceColumn: customer_id
+
+	column market
+		dataType: string
+		lineageTag: 0877afbf-7f99-5d18-bd36-8d044071dc0a
+		summarizeBy: none
+		sourceColumn: market
+
+	column order_region
+		dataType: string
+		lineageTag: 3f3d06d9-b80f-52a2-89c0-a65631e5bfb1
+		summarizeBy: none
+		sourceColumn: order_region
+
+	column order_country
+		dataType: string
+		lineageTag: 4dbc09b5-9144-5ef9-b7a7-ccd196665d05
+		summarizeBy: none
+		sourceColumn: order_country
+
+	column shipping_mode
+		dataType: string
+		lineageTag: adda12f4-4295-5448-aa3e-76848d47d2b4
+		summarizeBy: none
+		sourceColumn: shipping_mode
+
+	column order_status
+		dataType: string
+		lineageTag: 3e4f6f0e-724b-570b-ac7b-3460d5e3302c
+		summarizeBy: none
+		sourceColumn: order_status
+
+	column delivery_status
+		dataType: string
+		lineageTag: 3110544e-3785-5de6-9c8e-1e09c92af174
+		summarizeBy: none
+		sourceColumn: delivery_status
+
+	column days_for_shipping_real
+		dataType: int64
+		lineageTag: e411e031-c9cb-52f6-a8dc-e0e53a1a9a77
+		summarizeBy: none
+		sourceColumn: days_for_shipping_real
+
+	column days_for_shipment_scheduled
+		dataType: int64
+		lineageTag: 279cdd12-11e6-5a34-92b5-cefce9575dfd
+		summarizeBy: none
+		sourceColumn: days_for_shipment_scheduled
+
+	column shipping_delay_days
+		dataType: int64
+		lineageTag: a9e32e60-db2b-59df-ae57-603fc58f26d9
+		summarizeBy: none
+		sourceColumn: shipping_delay_days
+
+	column is_demo_data
+		dataType: int64
+		isHidden
+		lineageTag: cd7892b0-b8ba-5355-9a8f-bb23309ccfbc
+		summarizeBy: none
+		sourceColumn: is_demo_data
+
+	column is_late
+		dataType: int64
+		lineageTag: 58023b0d-5fec-5a79-acfd-884dfa8f673f
+		summarizeBy: none
+		sourceColumn: is_late
+
+	column is_delivered
+		dataType: int64
+		lineageTag: 126faa01-6dc3-51da-bccb-efd1d2d811c3
+		summarizeBy: none
+		sourceColumn: is_delivered
+
+	column is_on_time_or_advance
+		dataType: int64
+		lineageTag: 33afb22e-db1b-5195-a160-ffb1ef4924cd
+		summarizeBy: none
+		sourceColumn: is_on_time_or_advance
+
+	column is_canceled
+		dataType: int64
+		lineageTag: f7aed9a8-abc2-5b4f-bfc3-70140d0891b7
+		summarizeBy: none
+		sourceColumn: is_canceled
+
+	partition FactDelivery = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(DataFolderPath & "\fact_delivery.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+			    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+			    ChangedTypes = Table.TransformColumnTypes(PromotedHeaders, {{"order_id", Int64.Type}, {"order_date", type date}, {"shipping_date", type datetime}, {"customer_id", Int64.Type}, {"market", type text}, {"order_region", type text}, {"order_country", type text}, {"shipping_mode", type text}, {"order_status", type text}, {"delivery_status", type text}, {"days_for_shipping_real", Int64.Type}, {"days_for_shipment_scheduled", Int64.Type}, {"shipping_delay_days", Int64.Type}, {"is_demo_data", Int64.Type}, {"is_late", Int64.Type}, {"is_delivered", Int64.Type}, {"is_on_time_or_advance", Int64.Type}, {"is_canceled", Int64.Type}})
+			in
+			    ChangedTypes

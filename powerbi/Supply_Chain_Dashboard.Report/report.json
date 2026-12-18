@@ -1,0 +1,62 @@
+{
+  "config": "{\"version\": \"5.53\"}",
+  "layoutOptimization": 0,
+  "resourcePackages": [],
+  "sections": [
+    {
+      "name": "Page1ExecOverview",
+      "displayName": "Executive Overview [DEMO DATA]",
+      "ordinal": 0,
+      "displayOption": 1,
+      "width": 1280,
+      "height": 720,
+      "visualContainers": [],
+      "config": "{}",
+      "filters": "[]"
+    },
+    {
+      "name": "Page2SalesAnalysis",
+      "displayName": "Sales Analysis [DEMO DATA]",
+      "ordinal": 1,
+      "displayOption": 1,
+      "width": 1280,
+      "height": 720,
+      "visualContainers": [],
+      "config": "{}",
+      "filters": "[]"
+    },
+    {
+      "name": "Page3DeliveryPerf",
+      "displayName": "Delivery Performance [DEMO DATA]",
+      "ordinal": 2,
+      "displayOption": 1,
+      "width": 1280,
+      "height": 720,
+      "visualContainers": [],
+      "config": "{}",
+      "filters": "[]"
+    },
+    {
+      "name": "Page4InventorySim",
+      "displayName": "Inventory Intelligence [SIMULATED]",
+      "ordinal": 3,
+      "displayOption": 1,
+      "width": 1280,
+      "height": 720,
+      "visualContainers": [],
+      "config": "{}",
+      "filters": "[]"
+    },
+    {
+      "name": "Page5SupplierSim",
+      "displayName": "Supplier & Procurement [SIMULATED]",
+      "ordinal": 4,
+      "displayOption": 1,
+      "width": 1280,
+      "height": 720,
+      "visualContainers": [],
+      "config": "{}",
+      "filters": "[]"
+    }
+  ]
+}

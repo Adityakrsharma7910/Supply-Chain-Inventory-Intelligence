@@ -1,0 +1,50 @@
+table DimSupplier
+	lineageTag: 45278505-0060-5428-934b-8a9fd994a1a3
+
+	column supplier_id
+		dataType: string
+		isKey
+		lineageTag: 423bc68f-d80a-534e-8810-6fd010bfc921
+		summarizeBy: none
+		sourceColumn: supplier_id
+
+	column supplier_name
+		dataType: string
+		lineageTag: 7967e453-4106-5c16-b906-c6e844350470
+		summarizeBy: none
+		sourceColumn: supplier_name
+
+	column assumed_lead_time_days
+		dataType: int64
+		lineageTag: 4bcc4cb4-d1cc-5f30-afd9-64d30a5f5e72
+		summarizeBy: none
+		sourceColumn: assumed_lead_time_days
+
+	column lead_time_max_extra_days
+		dataType: int64
+		lineageTag: 43cb61a3-28bf-5587-ad1e-c79f93b6a07f
+		summarizeBy: none
+		sourceColumn: lead_time_max_extra_days
+
+	column assumed_late_prob
+		dataType: double
+		lineageTag: ee97062b-aa91-55e0-a5db-7417e1089e87
+		summarizeBy: none
+		sourceColumn: assumed_late_prob
+
+	column is_simulated
+		dataType: int64
+		isHidden
+		lineageTag: 91cab24a-5710-50b5-b015-0d38db20d2cb
+		summarizeBy: none
+		sourceColumn: is_simulated
+
+	partition DimSupplier = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(DataFolderPath & "\sim_suppliers.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+			    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+			    ChangedTypes = Table.TransformColumnTypes(PromotedHeaders, {{"supplier_id", type text}, {"supplier_name", type text}, {"assumed_lead_time_days", Int64.Type}, {"lead_time_max_extra_days", Int64.Type}, {"assumed_late_prob", type number}, {"is_simulated", Int64.Type}})
+			in
+			    ChangedTypes

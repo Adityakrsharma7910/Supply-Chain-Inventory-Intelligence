@@ -1,0 +1,130 @@
+table FactInventoryDaily
+	lineageTag: 5c5d5b65-7a7d-5d67-b286-c36577015dac
+
+	column date
+		dataType: dateTime
+		lineageTag: db88e00d-b9c9-504b-80c0-b358bb50e0d1
+		summarizeBy: none
+		sourceColumn: date
+		formatString: yyyy-mm-dd
+
+	column product_id
+		dataType: int64
+		isHidden
+		lineageTag: 8f84f1ee-3436-56a8-a0a1-08551517305e
+		summarizeBy: none
+		sourceColumn: product_id
+
+	column warehouse_id
+		dataType: string
+		isHidden
+		lineageTag: 1d812e72-cd4a-563b-b32a-4f97c998f0bd
+		summarizeBy: none
+		sourceColumn: warehouse_id
+
+	column opening_stock
+		dataType: int64
+		lineageTag: 90659f4d-b335-5420-8857-f2bda39515cf
+		summarizeBy: none
+		sourceColumn: opening_stock
+
+	column receipts
+		dataType: int64
+		lineageTag: 9f7eb62f-e3d0-5a4b-8d4c-f72313043601
+		summarizeBy: none
+		sourceColumn: receipts
+
+	column demand
+		dataType: int64
+		lineageTag: 8e0317ef-43a6-5b10-849c-7d02b0234ae9
+		summarizeBy: none
+		sourceColumn: demand
+
+	column fulfilled_demand
+		dataType: int64
+		lineageTag: 340ca351-844e-505c-b6a9-6119bb6bf3d4
+		summarizeBy: none
+		sourceColumn: fulfilled_demand
+
+	column unfulfilled_demand
+		dataType: int64
+		lineageTag: 0be42c15-4e1c-58b0-a067-a38274dcc1bb
+		summarizeBy: none
+		sourceColumn: unfulfilled_demand
+
+	column closing_stock
+		dataType: int64
+		lineageTag: a167b4aa-bd92-577e-957e-ee656a2283e0
+		summarizeBy: none
+		sourceColumn: closing_stock
+
+	column on_order_qty
+		dataType: int64
+		lineageTag: 09683916-423e-58e5-a207-e52c1bda12fa
+		summarizeBy: none
+		sourceColumn: on_order_qty
+
+	column avg_daily_demand
+		dataType: double
+		lineageTag: b9147b70-a1a9-5e4b-a0d7-bd856b01b692
+		summarizeBy: none
+		sourceColumn: avg_daily_demand
+
+	column safety_stock
+		dataType: int64
+		lineageTag: 538b1571-0dbd-52a4-93cb-f5d08ab85f62
+		summarizeBy: none
+		sourceColumn: safety_stock
+
+	column reorder_point
+		dataType: int64
+		lineageTag: 2d6debc3-75ee-5bf1-a0aa-7e527cd9844b
+		summarizeBy: none
+		sourceColumn: reorder_point
+
+	column days_of_cover
+		dataType: double
+		lineageTag: dff03d8e-2c20-5c96-80dc-4bbe20f4cb44
+		summarizeBy: none
+		sourceColumn: days_of_cover
+
+	column unit_cost_assumption
+		dataType: double
+		lineageTag: 16d257cb-528e-55e5-a7a6-9c17cc92c846
+		summarizeBy: none
+		sourceColumn: unit_cost_assumption
+
+	column inventory_value_assumed
+		dataType: double
+		lineageTag: a55daa43-9996-5883-8750-4b1f0657ebf4
+		summarizeBy: none
+		sourceColumn: inventory_value_assumed
+
+	column stockout_flag
+		dataType: int64
+		lineageTag: 01917534-8f00-5af7-b3d7-e2a1a5610f8c
+		summarizeBy: none
+		sourceColumn: stockout_flag
+
+	column stock_status
+		dataType: string
+		lineageTag: 891e2b4f-1918-5a42-a12e-9d321d4dfa46
+		summarizeBy: none
+		sourceColumn: stock_status
+
+	column is_simulated
+		dataType: int64
+		isHidden
+		lineageTag: c61ab421-df5e-567b-a95b-783614e55ec9
+		summarizeBy: none
+		sourceColumn: is_simulated
+
+	partition FactInventoryDaily = m
+		mode: import
+		source =
+			let
+			    Source = Csv.Document(File.Contents(DataFolderPath & "\sim_inventory_daily.csv"), [Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),
+			    PromotedHeaders = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+			    ChangedTypes = Table.TransformColumnTypes(PromotedHeaders, {{"date", type date}, {"product_id", Int64.Type}, {"warehouse_id", type text}, {"opening_stock", Int64.Type}, {"receipts", Int64.Type}, {"demand", Int64.Type}, {"fulfilled_demand", Int64.Type}, {"unfulfilled_demand", Int64.Type}, {"closing_stock", Int64.Type}, {"on_order_qty", Int64.Type}, {"avg_daily_demand", type number}, {"safety_stock", Int64.Type}, {"reorder_point", Int64.Type}, {"days_of_cover", type number}, {"unit_cost_assumption", type number}, {"inventory_value_assumed", type number}, {"stockout_flag", Int64.Type}, {"stock_status", type text}, {"is_simulated", Int64.Type}})
+			in
+			    ChangedTypes

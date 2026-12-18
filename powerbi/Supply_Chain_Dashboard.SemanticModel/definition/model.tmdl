@@ -1,0 +1,21 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation PBI_QueryOrder = ["DimDate", "DimProduct", "DimCustomer", "DimSupplier", "DimWarehouse", "FactOrderItems", "FactDelivery", "FactInventoryDaily", "FactInventoryLatestSnapshot", "FactPurchaseOrders", "_Measures", "DataFolderPath"]
+
+ref table DimDate
+ref table DimProduct
+ref table DimCustomer
+ref table DimSupplier
+ref table DimWarehouse
+ref table FactOrderItems
+ref table FactDelivery
+ref table FactInventoryDaily
+ref table FactInventoryLatestSnapshot
+ref table FactPurchaseOrders
+ref table _Measures
