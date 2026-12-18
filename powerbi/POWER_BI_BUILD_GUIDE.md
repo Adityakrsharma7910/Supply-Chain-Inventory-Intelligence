@@ -6,7 +6,7 @@
 > - Import-ready CSVs in `data/processed/` (after running `python src/run_pipeline.py`) or MySQL 8.4 tables (`sql/01_schema.sql` + `src/load_to_mysql.py`)
 > - Corrected, validated DAX measures in [`dax_measures.dax`](dax_measures.dax)
 > - Star-schema ER diagram & grain rules in [`star_schema_model.md`](star_schema_model.md)
-> - Reference layout preview PNGs in [`screenshots/`](screenshots/)
+> - **Mockup / design previews (NOT live Power BI exports):** see [`screenshots/README.md`](screenshots/README.md) and [`screenshots/`](screenshots/)
 
 ---
 
@@ -60,8 +60,15 @@
 
 ---
 
-## Step 3 — Save & Verify
+## Step 3 — Save & Manual Completion Checklist (Power BI Desktop)
 
-1. Save as `powerbi/Supply_Chain_Dashboard.pbix`.
-2. Export each page screenshot to `powerbi/screenshots/` if you want live Power BI screenshots in `README.md`.
-3. Verify all `SIMULATED DEMO DATA` banners remain clearly visible on Pages 4 and 5 (and on any simulated KPI card on Page 1).
+Because `.pbix` is a proprietary binary file edited inside Windows Power BI Desktop, **these steps must be completed manually by you**:
+
+- [ ] Run `python src/run_pipeline.py` (using real DataCo CSV or demo CSV) to refresh `data/processed/*.csv`.
+- [ ] Import all 10 tables into Power BI Desktop (or connect to MySQL 8.4 after running `sql/01_schema.sql` and `src/load_to_mysql.py`).
+- [ ] Mark `DimDate` as a Date Table (`date` column) and build single-direction `1:*` relationships per [`star_schema_model.md`](star_schema_model.md).
+- [ ] Create `_Measures` and paste all measures verbatim from [`dax_measures.dax`](dax_measures.dax).
+- [ ] Verify KPI table matches `data/processed/reconciliation_report.json` (`Total Revenue`, `Total Profit`, `Delivered Orders`, `Cancelled Orders`, `Late Delivery Rate`, `Cancellation Rate`, `On-Time or Advance Share`, `[SIM] Inventory Value (Assumed Cost)`, `[SIM] Product-Warehouse Pairs Below ROP`).
+- [ ] Build Pages 1–5 and keep **`SIMULATED DEMO DATA`** banners visible on Pages 4 and 5 (and any simulated card on Page 1).
+- [ ] Save the finished workbook as `powerbi/Supply_Chain_Dashboard.pbix`.
+- [ ] Export real screenshots to replace the Matplotlib mockups in `powerbi/screenshots/`.
