@@ -254,6 +254,24 @@ def build_connection_url() -> Tuple[str, str]:
     return url, database
 
 
+def validate_required_tables(engine, required_tables: Sequence[str] | None = None) -> List[str]:
+    """Verify every required schema table exists before starting any loads.
+
+    Raises RuntimeError listing all missing tables so we never leave a partial load.
+    """
+    from sqlalchemy import inspect
+
+    tables_to_check = list(required_tables) if required_tables is not None else get_load_order()
+    inspector = inspect(engine)
+    missing = [tbl for tbl in tables_to_check if not inspector.has_table(tbl)]
+    if missing:
+        raise RuntimeError(
+            f"Missing required MySQL table(s): {', '.join(missing)}. "
+            "Execute sql/01_schema.sql first so all primary keys, foreign keys, and indexes exist."
+        )
+    return tables_to_check
+
+
 def load_table(
     engine,
     spec: TableLoadSpec,
@@ -329,6 +347,9 @@ def load_all_to_mysql(
         # Fail fast if credentials / server / database are unreachable
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
+
+        # Validate ALL required schema tables exist BEFORE loading the first row
+        validate_required_tables(engine)
 
         for spec in LOAD_PLAN:
             csv_path = processed_dir / spec.csv_filename

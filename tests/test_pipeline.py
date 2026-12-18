@@ -131,6 +131,8 @@ class TestDeliveryKPIs(unittest.TestCase):
         self.assertEqual(kpis["delivered_orders"], 4)
         self.assertEqual(kpis["canceled_orders"], 1)
         self.assertEqual(kpis["late_orders"], 2)
+        self.assertEqual(kpis["on_time_orders"], 1)
+        self.assertEqual(kpis["advance_orders"], 1)
         self.assertEqual(kpis["on_time_or_advance_orders"], 2)
         # 2 late / 4 delivered = 50.0% (NOT 2/5 = 40.0%!)
         self.assertEqual(kpis["late_delivery_rate_pct"], 50.0)
@@ -242,6 +244,55 @@ class TestMySQLLoaderSafety(unittest.TestCase):
         schema_sql = (PROJECT_ROOT / "sql" / "01_schema.sql").read_text(encoding="utf-8")
         for spec in LOAD_PLAN:
             self.assertIn(f"CREATE TABLE IF NOT EXISTS {spec.table_name}", schema_sql)
+
+    def test_validate_required_tables_raises_on_missing_schema_tables(self):
+        from unittest.mock import MagicMock, patch
+        import types
+        from src.load_to_mysql import validate_required_tables
+
+        fake_inspector = MagicMock()
+        fake_inspector.has_table.side_effect = lambda name: name != "sim_purchase_orders"
+        fake_sa = types.ModuleType("sqlalchemy")
+        fake_sa.inspect = lambda _engine: fake_inspector
+
+        with patch.dict(sys.modules, {"sqlalchemy": fake_sa}):
+            with self.assertRaises(RuntimeError) as ctx:
+                validate_required_tables(MagicMock())
+            self.assertIn("sim_purchase_orders", str(ctx.exception))
+
+    def test_reorder_point_and_dax_dq_completeness(self):
+        latest = pd.read_csv(PROCESSED_DIR / "sim_inventory_latest_snapshot.csv")
+        self.assertTrue((latest["reorder_point"] >= 1).all())
+        with open(PROCESSED_DIR / "simulation_summary.json", encoding="utf-8") as f:
+            sim = json.load(f)
+        self.assertEqual(
+            int((latest["closing_stock"] <= latest["reorder_point"]).sum()),
+            sim["product_warehouse_below_rop"],
+        )
+
+        dax_text = (PROJECT_ROOT / "powerbi" / "dax_measures.dax").read_text(encoding="utf-8")
+        for measure in (
+            "Delivered Orders =",
+            "Late Orders =",
+            "On-Time Orders =",
+            "Advance Orders =",
+            "Cancelled Orders =",
+            "Late Delivery Rate =",
+            "Cancellation Rate =",
+            "On-Time or Advance Share =",
+        ):
+            self.assertIn(measure, dax_text)
+
+        dq_sql = (PROJECT_ROOT / "sql" / "02_data_quality.sql").read_text(encoding="utf-8")
+        for token in (
+            "status_stg_vs_fact_order_items",
+            "status_stg_vs_fact_delivery",
+            "fact_order_items_invalid_ids",
+            "sim_purchase_orders -> sim_products",
+            "non_positive_qty",
+            "received_missing_date",
+        ):
+            self.assertIn(token, dq_sql)
 
 
 if __name__ == "__main__":

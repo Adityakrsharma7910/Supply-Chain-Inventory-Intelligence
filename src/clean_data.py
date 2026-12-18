@@ -56,6 +56,8 @@ def calculate_delivery_kpis(fact_delivery: pd.DataFrame) -> Dict[str, object]:
             "total_orders": 0,
             "delivered_orders": 0,
             "late_orders": 0,
+            "on_time_orders": 0,
+            "advance_orders": 0,
             "on_time_or_advance_orders": 0,
             "canceled_orders": 0,
             "late_delivery_rate_pct": 0.0,
@@ -66,7 +68,9 @@ def calculate_delivery_kpis(fact_delivery: pd.DataFrame) -> Dict[str, object]:
     status_norm = fact_delivery["delivery_status"].fillna("").str.strip().str.lower()
     delivered_orders = int(status_norm.isin(DELIVERED_STATUSES).sum())
     late_orders = int(status_norm.eq(LATE_STATUS).sum())
-    on_time_or_advance_orders = int(status_norm.isin(ON_TIME_OR_ADVANCE_STATUSES).sum())
+    on_time_orders = int(status_norm.eq("shipping on time").sum())
+    advance_orders = int(status_norm.eq("advance shipping").sum())
+    on_time_or_advance_orders = on_time_orders + advance_orders
     canceled_orders = int(status_norm.eq(CANCELED_STATUS).sum())
 
     late_rate = round(100.0 * late_orders / delivered_orders, 2) if delivered_orders > 0 else 0.0
@@ -81,6 +85,8 @@ def calculate_delivery_kpis(fact_delivery: pd.DataFrame) -> Dict[str, object]:
         "total_orders": total_orders,
         "delivered_orders": delivered_orders,
         "late_orders": late_orders,
+        "on_time_orders": on_time_orders,
+        "advance_orders": advance_orders,
         "on_time_or_advance_orders": on_time_or_advance_orders,
         "canceled_orders": canceled_orders,
         "late_delivery_rate_pct": late_rate,

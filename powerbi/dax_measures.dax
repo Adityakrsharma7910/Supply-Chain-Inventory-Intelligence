@@ -65,26 +65,35 @@ DISTINCTCOUNT(FactDelivery[order_id])
 Delivered Orders =
 CALCULATE(
     DISTINCTCOUNT(FactDelivery[order_id]),
-    FactDelivery[is_delivered] = 1
+    FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
 )
 
 Cancelled Orders =
 CALCULATE(
     DISTINCTCOUNT(FactDelivery[order_id]),
-    FactDelivery[is_canceled] = 1
+    FactDelivery[delivery_status] = "Shipping canceled"
 )
 
 Late Orders =
 CALCULATE(
     DISTINCTCOUNT(FactDelivery[order_id]),
-    FactDelivery[is_late] = 1
+    FactDelivery[delivery_status] = "Late delivery"
+)
+
+On-Time Orders =
+CALCULATE(
+    DISTINCTCOUNT(FactDelivery[order_id]),
+    FactDelivery[delivery_status] = "Shipping on time"
+)
+
+Advance Orders =
+CALCULATE(
+    DISTINCTCOUNT(FactDelivery[order_id]),
+    FactDelivery[delivery_status] = "Advance shipping"
 )
 
 On-Time or Advance Orders =
-CALCULATE(
-    DISTINCTCOUNT(FactDelivery[order_id]),
-    FactDelivery[is_on_time_or_advance] = 1
-)
+[On-Time Orders] + [Advance Orders]
 
 Late Delivery Rate =
 DIVIDE([Late Orders], [Delivered Orders], 0)
@@ -93,24 +102,24 @@ Cancellation Rate =
 DIVIDE([Cancelled Orders], [Total Orders (Delivery)], 0)
 
 On-Time or Advance Share =
-DIVIDE([On-Time or Advance Orders], [Delivered Orders], 0)
+DIVIDE([On-Time Orders] + [Advance Orders], [Delivered Orders], 0)
 
 Avg Actual Shipping Days (Delivered) =
 CALCULATE(
     AVERAGE(FactDelivery[days_for_shipping_real]),
-    FactDelivery[is_delivered] = 1
+    FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
 )
 
 Avg Scheduled Shipping Days (Delivered) =
 CALCULATE(
     AVERAGE(FactDelivery[days_for_shipment_scheduled]),
-    FactDelivery[is_delivered] = 1
+    FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
 )
 
 Avg Shipping Delay Days (Delivered) =
 CALCULATE(
     AVERAGE(FactDelivery[shipping_delay_days]),
-    FactDelivery[is_delivered] = 1
+    FactDelivery[delivery_status] IN { "Late delivery", "Advance shipping", "Shipping on time" }
 )
 
 // -----------------------------------------------------------------------------

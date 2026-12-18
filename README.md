@@ -142,7 +142,7 @@ python src/load_to_mysql.py
 | Below ROP on latest snapshot | `30` product×warehouse pairs (`18` distinct SKUs, `5` critical) | **SIMULATED DEMO DATA** |
 | Simulated POs / late receipt rate | `770` POs (`737` received) / `27.14%` late | **SIMULATED DEMO DATA** |
 | Python ↔ SQLite reconciliation | **24 / 24 checks passed** (`0` FK orphans, staging reconciled) | QA Validation |
-| Automated unit test suite | **14 / 14 passed** | QA Validation |
+| Automated unit test suite | **16 / 16 passed** | QA Validation |
 
 ---
 
@@ -172,7 +172,7 @@ Supply-Chain-Inventory-Intelligence/
 ├── src/                          # Cleaning, simulation, MySQL loader, EDA & reconciliation
 ├── powerbi/                      # Build guide, DAX library, star schema & 5 preview PNGs
 ├── reports/                      # DQ report, assumptions, insights, pitch & 10 EDA charts
-├── tests/test_pipeline.py        # 14 automated unit, KPI, loader & integrity tests
+├── tests/test_pipeline.py        # 16 automated unit, KPI, loader & integrity tests
 ├── requirements.txt              # Core lightweight Python dependencies
 ├── requirements-mysql.txt        # Optional MySQL loader dependencies
 ├── .env.example                  # Template for local MySQL env vars

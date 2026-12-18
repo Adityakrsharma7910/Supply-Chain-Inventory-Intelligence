@@ -31,6 +31,8 @@ SELECT
     COUNT(DISTINCT CASE WHEN is_delivered = 1 THEN order_id END) AS delivered_orders,
     COUNT(DISTINCT CASE WHEN is_canceled = 1 THEN order_id END)  AS canceled_orders,
     COUNT(DISTINCT CASE WHEN is_late = 1 THEN order_id END)      AS late_orders,
+    COUNT(DISTINCT CASE WHEN LOWER(COALESCE(delivery_status, '')) = 'shipping on time' THEN order_id END) AS on_time_orders,
+    COUNT(DISTINCT CASE WHEN LOWER(COALESCE(delivery_status, '')) = 'advance shipping' THEN order_id END) AS advance_orders,
     COUNT(DISTINCT CASE WHEN is_on_time_or_advance = 1 THEN order_id END) AS on_time_or_advance_orders,
     ROUND(
         100.0 * COUNT(DISTINCT CASE WHEN is_late = 1 THEN order_id END)
